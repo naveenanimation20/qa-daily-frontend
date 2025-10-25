@@ -1,0 +1,391 @@
+// API Base URL
+const API_BASE_URL = 'https://qa-daily-backend-production-95b9.up.railway.app';
+
+class ApiService {
+  // ==========================================
+  // HELPER METHODS
+  // ==========================================
+  
+  getAuthToken() {
+    return localStorage.getItem('token');
+  }
+
+  async fetchWithAuth(url, options = {}) {
+    const token = this.getAuthToken();
+    const headers = {
+      'Content-Type': 'application/json',
+      ...(token && { 'Authorization': `Bearer ${token}` }),
+      ...options.headers
+    };
+
+    const response = await fetch(url, {
+      ...options,
+      headers
+    });
+
+    if (!response.ok) {
+      const error = await response.json().catch(() => ({ error: 'Request failed' }));
+      throw new Error(error.error || `HTTP error! status: ${response.status}`);
+    }
+
+    return response.json();
+  }
+
+  // ==========================================
+  // ARTICLES
+  // ==========================================
+
+  async getLatestArticles(filters = {}) {
+    try {
+      const params = new URLSearchParams();
+      
+      // Pagination
+      if (filters.page) params.append('page', filters.page);
+      if (filters.limit) params.append('limit', filters.limit || 30);
+      
+      // Search
+      if (filters.search) params.append('search', filters.search);
+      
+      // Category filter
+      if (filters.category && filters.category !== 'all') {
+        params.append('category', filters.category);
+      }
+      
+      // Sort (newest, top, discussed)
+      if (filters.sort) params.append('sort', filters.sort);
+      
+      if (filters.source) params.append('source', filters.source);
+      
+      const url = `${API_BASE_URL}/api/articles/latest?${params.toString()}`;
+      
+      const response = await fetch(url);
+      
+      if (!response.ok) {
+        throw new Error(`HTTP error! status: ${response.status}`);
+      }
+      
+      const data = await response.json();
+      
+      // Handle both old and new API response formats
+      return {
+        articles: data.articles || data.data || data,
+        pagination: data.pagination || {
+          page: filters.page || 1,
+          limit: filters.limit || 30,
+          total: (data.articles || data.data || data).length,
+          hasMore: false
+        }
+      };
+    } catch (error) {
+      console.error('Error fetching articles:', error);
+      throw error;
+    }
+  }
+
+  async getArticleById(id) {
+    try {
+      const response = await fetch(`${API_BASE_URL}/api/articles/${id}`);
+      
+      if (!response.ok) {
+        throw new Error(`HTTP error! status: ${response.status}`);
+      }
+      
+      return response.json();
+    } catch (error) {
+      console.error('Error fetching article:', error);
+      throw error;
+    }
+  }
+
+  async submitArticle(articleData) {
+    try {
+      return await this.fetchWithAuth(`${API_BASE_URL}/api/articles/submit`, {
+        method: 'POST',
+        body: JSON.stringify(articleData)
+      });
+    } catch (error) {
+      console.error('Error submitting article:', error);
+      throw error;
+    }
+  }
+
+  async getSources() {
+    try {
+      const response = await fetch(`${API_BASE_URL}/api/sources`);
+      
+      if (!response.ok) {
+        throw new Error(`HTTP error! status: ${response.status}`);
+      }
+      
+      const data = await response.json();
+      return data;
+    } catch (error) {
+      console.error('Error fetching sources:', error);
+      throw error;
+    }
+  }
+
+  // ==========================================
+  // VOTING (ARTICLES)
+  // ==========================================
+
+  async voteOnArticle(articleId, voteType) {
+    try {
+      return await this.fetchWithAuth(
+        `${API_BASE_URL}/api/votes-comments/articles/${articleId}/vote`,
+        {
+          method: 'POST',
+          body: JSON.stringify({ type: voteType })
+        }
+      );
+    } catch (error) {
+      console.error('Error voting on article:', error);
+      throw error;
+    }
+  }
+
+  async getUserVoteForArticle(articleId) {
+    try {
+      const response = await this.fetchWithAuth(
+        `${API_BASE_URL}/api/votes-comments/articles/${articleId}/vote`
+      );
+      return response.voteType;
+    } catch (error) {
+      console.error('Error fetching user vote:', error);
+      return null;
+    }
+  }
+
+  async getArticleVoteStatus(articleId) {
+    try {
+      return await this.fetchWithAuth(
+        `${API_BASE_URL}/api/votes-comments/articles/${articleId}/vote`
+      );
+    } catch (error) {
+      console.error('Error getting vote status:', error);
+      throw error;
+    }
+  }
+
+  // ==========================================
+  // COMMENTS
+  // ==========================================
+
+  async getComments(articleId, sort = 'newest') {
+    try {
+      const params = new URLSearchParams({ sort });
+      const response = await fetch(
+        `${API_BASE_URL}/api/votes-comments/articles/${articleId}/comments?${params}`
+      );
+      
+      if (!response.ok) {
+        throw new Error(`HTTP error! status: ${response.status}`);
+      }
+      
+      return response.json();
+    } catch (error) {
+      console.error('Error fetching comments:', error);
+      throw error;
+    }
+  }
+
+  // ✅ FIXED: Now explicitly requests ALL replies with proper parameters
+  async getCommentReplies(commentId) {
+    try {
+      // Add comprehensive query parameters to ensure we get ALL replies
+      const params = new URLSearchParams({
+        limit: 100,              // Explicitly request up to 100 replies
+        sort: 'oldest',          // Oldest first for chronological order
+        _t: Date.now()          // Cache busting timestamp
+      });
+      
+      const url = `${API_BASE_URL}/api/votes-comments/comments/${commentId}/replies?${params}`;
+      
+      console.log(`🔧 getCommentReplies URL: ${url}`);
+      
+      const response = await this.fetchWithAuth(url);
+      
+      console.log(`🔧 getCommentReplies called with auth for comment ${commentId}, got ${response?.length || 0} replies`);
+      console.log(`📦 Full reply data:`, response);
+      
+      return response;
+    } catch (error) {
+      console.error('Error fetching replies:', error);
+      throw error;
+    }
+  }
+
+  async createComment(articleId, content, parentId = null) {
+    try {
+      return await this.fetchWithAuth(
+        `${API_BASE_URL}/api/votes-comments/articles/${articleId}/comments`,
+        {
+          method: 'POST',
+          body: JSON.stringify({ content, parentId })
+        }
+      );
+    } catch (error) {
+      console.error('Error creating comment:', error);
+      throw error;
+    }
+  }
+
+  async editComment(commentId, content) {
+    try {
+      return await this.fetchWithAuth(
+        `${API_BASE_URL}/api/votes-comments/comments/${commentId}`,
+        {
+          method: 'PUT',
+          body: JSON.stringify({ content })
+        }
+      );
+    } catch (error) {
+      console.error('Error editing comment:', error);
+      throw error;
+    }
+  }
+
+  async deleteComment(commentId) {
+    try {
+      return await this.fetchWithAuth(
+        `${API_BASE_URL}/api/votes-comments/comments/${commentId}`,
+        {
+          method: 'DELETE'
+        }
+      );
+    } catch (error) {
+      console.error('Error deleting comment:', error);
+      throw error;
+    }
+  }
+
+  // ==========================================
+  // COMMENT VOTING
+  // ==========================================
+
+  async voteOnComment(commentId, voteType) {
+    try {
+      return await this.fetchWithAuth(
+        `${API_BASE_URL}/api/votes-comments/comments/${commentId}/vote`,
+        {
+          method: 'POST',
+          body: JSON.stringify({ type: voteType })
+        }
+      );
+    } catch (error) {
+      console.error('Error voting on comment:', error);
+      throw error;
+    }
+  }
+
+  // ==========================================
+  // AUTHENTICATION
+  // ==========================================
+
+  async login(email, password) {
+    try {
+      const response = await fetch(`${API_BASE_URL}/api/auth/login`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email, password })
+      });
+      
+      if (!response.ok) {
+        const error = await response.json().catch(() => ({ error: 'Login failed' }));
+        throw new Error(error.error || 'Login failed');
+      }
+      
+      return response.json();
+    } catch (error) {
+      console.error('Error logging in:', error);
+      throw error;
+    }
+  }
+
+  async register(name, email, password) {
+    try {
+      const response = await fetch(`${API_BASE_URL}/api/auth/register`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name, email, password })
+      });
+      
+      if (!response.ok) {
+        const error = await response.json().catch(() => ({ error: 'Registration failed' }));
+        throw new Error(error.error || 'Registration failed');
+      }
+      
+      return response.json();
+    } catch (error) {
+      console.error('Error registering:', error);
+      throw error;
+    }
+  }
+
+  // ==========================================
+  // USER PROFILE
+  // ==========================================
+
+  async updateProfile(userData) {
+    try {
+      return await this.fetchWithAuth(`${API_BASE_URL}/api/user/profile`, {
+        method: 'PUT',
+        body: JSON.stringify(userData)
+      });
+    } catch (error) {
+      console.error('Error updating profile:', error);
+      throw error;
+    }
+  }
+
+  async changePassword(currentPassword, newPassword) {
+    try {
+      return await this.fetchWithAuth(`${API_BASE_URL}/api/user/password`, {
+        method: 'PUT',
+        body: JSON.stringify({ currentPassword, newPassword })
+      });
+    } catch (error) {
+      console.error('Error changing password:', error);
+      throw error;
+    }
+  }
+
+  // ==========================================
+  // BOOKMARKS
+  // ==========================================
+
+  async bookmarkArticle(articleId) {
+    try {
+      return await this.fetchWithAuth(
+        `${API_BASE_URL}/api/bookmarks/${articleId}`,
+        { method: 'POST' }
+      );
+    } catch (error) {
+      console.error('Error bookmarking article:', error);
+      throw error;
+    }
+  }
+
+  async unbookmarkArticle(articleId) {
+    try {
+      return await this.fetchWithAuth(
+        `${API_BASE_URL}/api/bookmarks/${articleId}`,
+        { method: 'DELETE' }
+      );
+    } catch (error) {
+      console.error('Error unbookmarking article:', error);
+      throw error;
+    }
+  }
+
+  async getBookmarks() {
+    try {
+      return await this.fetchWithAuth(`${API_BASE_URL}/api/bookmarks`);
+    } catch (error) {
+      console.error('Error fetching bookmarks:', error);
+      throw error;
+    }
+  }
+}
+
+export default new ApiService();
