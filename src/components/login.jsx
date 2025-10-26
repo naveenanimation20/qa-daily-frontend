@@ -1,21 +1,20 @@
 import { useState } from 'react';
-import { Github, Linkedin, Mail, Lock, User, AlertCircle, CheckCircle } from 'lucide-react';
+import { Mail, Lock, User, AlertCircle, CheckCircle } from 'lucide-react';
 import ForgotPassword from './ForgotPassword';
 
 export default function Login({ onLogin }) {
   const [showForgotPassword, setShowForgotPassword] = useState(false);
   const BACKEND_URL = import.meta.env.VITE_API_URL || 'https://qa-daily-backend-production-95b9.up.railway.app';
-  
   const [isSignup, setIsSignup] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState('');
   const [successMessage, setSuccessMessage] = useState('');
-  
+
   // NEW: Email verification states
   const [requiresVerification, setRequiresVerification] = useState(false);
   const [unverifiedEmail, setUnverifiedEmail] = useState('');
   const [isResending, setIsResending] = useState(false);
-  
+
   const [formData, setFormData] = useState({
     name: '',
     email: '',
@@ -146,6 +145,7 @@ export default function Login({ onLogin }) {
 
     const handleMessage = (event) => {
       const { type, token, user } = event.data;
+
       if (type === 'oauth_success' && token && user) {
         localStorage.setItem('token', token);
         localStorage.setItem('user', JSON.stringify(user));
@@ -348,17 +348,8 @@ export default function Login({ onLogin }) {
             </div>
           </div>
 
-          {/* Social Login Buttons */}
+          {/* Social Login Buttons - Google Only */}
           <div className="space-y-3">
-            <button
-              onClick={() => handleSocialLogin('github')}
-              disabled={isLoading}
-              className="w-full flex items-center justify-center gap-3 bg-[#21262D] hover:bg-[#30363D] text-white font-semibold py-3 px-6 rounded-xl transition-all duration-200 border border-[#30363D] hover:border-[#484F58] group disabled:opacity-50 disabled:cursor-not-allowed"
-            >
-              <Github size={20} className="group-hover:scale-110 transition-transform" />
-              <span>GitHub</span>
-            </button>
-
             <button
               onClick={() => handleSocialLogin('google')}
               disabled={isLoading}
@@ -371,26 +362,6 @@ export default function Login({ onLogin }) {
                 <path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"/>
               </svg>
               <span>Google</span>
-            </button>
-
-            <button
-              onClick={() => handleSocialLogin('twitter')}
-              disabled={isLoading}
-              className="w-full flex items-center justify-center gap-3 bg-black hover:bg-[#0F1419] text-white font-semibold py-3 px-6 rounded-xl transition-all duration-200 border border-[#2F3336] hover:border-[#484F58] group disabled:opacity-50 disabled:cursor-not-allowed"
-            >
-              <svg className="w-5 h-5 group-hover:scale-110 transition-transform" viewBox="0 0 24 24" fill="currentColor">
-                <path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/>
-              </svg>
-              <span>X (Twitter)</span>
-            </button>
-
-            <button
-              onClick={() => handleSocialLogin('linkedin')}
-              disabled={isLoading}
-              className="w-full flex items-center justify-center gap-3 bg-[#0A66C2] hover:bg-[#004182] text-white font-semibold py-3 px-6 rounded-xl transition-all duration-200 group disabled:opacity-50 disabled:cursor-not-allowed"
-            >
-              <Linkedin size={20} className="group-hover:scale-110 transition-transform" />
-              <span>LinkedIn</span>
             </button>
           </div>
 

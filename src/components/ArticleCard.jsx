@@ -24,12 +24,14 @@ function ArticleModal({ article, currentUser, isOpen, onClose, onArticleUpdate }
 
   const loadUserVote = async () => {
     if (!article?.id) return;
+
     try {
       const response = await fetch(`${API_BASE_URL}/articles/${article.id}/user-vote`, {
         headers: {
           'Authorization': `Bearer ${localStorage.getItem('token')}`,
         },
       });
+
       if (response.ok) {
         const data = await response.json();
         setUserVote(data.vote_type);
@@ -41,6 +43,7 @@ function ArticleModal({ article, currentUser, isOpen, onClose, onArticleUpdate }
 
   useEffect(() => {
     if (!isOpen) return;
+
     const scrollY = window.scrollY;
     document.body.style.overflow = 'hidden';
     document.body.style.position = 'fixed';
@@ -58,9 +61,11 @@ function ArticleModal({ article, currentUser, isOpen, onClose, onArticleUpdate }
 
   useEffect(() => {
     if (!isOpen) return;
+
     const handleEsc = (e) => {
       if (e.key === 'Escape') onClose();
     };
+
     document.addEventListener('keydown', handleEsc);
     return () => document.removeEventListener('keydown', handleEsc);
   }, [isOpen, onClose]);
@@ -69,6 +74,7 @@ function ArticleModal({ article, currentUser, isOpen, onClose, onArticleUpdate }
 
   const handleVote = async (voteType) => {
     if (isVoting) return;
+
     setIsVoting(true);
 
     const previousVote = userVote;
@@ -92,6 +98,7 @@ function ArticleModal({ article, currentUser, isOpen, onClose, onArticleUpdate }
       } else if (userVote === 'down') {
         newDownvotes = localDownvotes - 1;
       }
+
       newUserVote = voteType;
       if (voteType === 'up') {
         newUpvotes = newUpvotes + 1;
@@ -142,6 +149,7 @@ function ArticleModal({ article, currentUser, isOpen, onClose, onArticleUpdate }
       setUserVote(previousVote);
       setLocalUpvotes(previousUpvotes);
       setLocalDownvotes(previousDownvotes);
+
       if (onArticleUpdate) {
         onArticleUpdate({
           ...article,
@@ -150,6 +158,7 @@ function ArticleModal({ article, currentUser, isOpen, onClose, onArticleUpdate }
           comment_count: localCommentCount
         });
       }
+
       alert('Failed to save vote. Please try again.');
     } finally {
       setIsVoting(false);
@@ -169,19 +178,23 @@ function ArticleModal({ article, currentUser, isOpen, onClose, onArticleUpdate }
   };
 
   const handleShare = (platform) => {
-    const url = encodeURIComponent(article.url);
+    // ✅ FIXED: Use article.link (database field) instead of article.url
+    const url = encodeURIComponent(article.link || article.url);
     const title = encodeURIComponent(article.title);
+
     const shareUrls = {
       twitter: `https://twitter.com/intent/tweet?url=${url}&text=${title}`,
       facebook: `https://www.facebook.com/sharer/sharer.php?u=${url}`,
       linkedin: `https://www.linkedin.com/sharing/share-offsite/?url=${url}`,
       whatsapp: `https://wa.me/?text=${title}%20${url}`
     };
+
     window.open(shareUrls[platform], '_blank', 'width=600,height=400');
   };
 
   const handleCopyLink = () => {
-    navigator.clipboard.writeText(article.url);
+    // ✅ FIXED: Use article.link (database field) instead of article.url
+    navigator.clipboard.writeText(article.link || article.url);
     setCopied(true);
     setTimeout(() => setCopied(false), 2000);
   };
@@ -205,7 +218,8 @@ function ArticleModal({ article, currentUser, isOpen, onClose, onArticleUpdate }
     article.submitter_profile_image ||
     article.profile_image ||
     null;
-  const displaySource = article.source || 'User Submission';
+  // ✅ FIXED: Use article.sourceName (database field) instead of article.source
+  const displaySource = article.sourceName || article.source || 'User Submission';
 
   return (
     <>
@@ -236,13 +250,18 @@ function ArticleModal({ article, currentUser, isOpen, onClose, onArticleUpdate }
                 </button>
               </div>
 
-              {article.image_url ? (
+              {/* ✅ FIXED: Use article.image in both condition and src, added proper headers */}
+              {article.image ? (
                 <div className="w-full h-[300px] bg-[#21262D]">
                   <img
-                    src={article.image_url}
+                    src={article.image}
                     alt={article.title}
                     className="w-full h-full object-cover"
+                    referrerPolicy="no-referrer"  // ← Prevents Medium from blocking
+                    crossOrigin="anonymous"        // ← Handles CORS properly
+                    loading="lazy"                 // ← Performance optimization
                     onError={(e) => {
+                      e.target.style.display = 'none';
                       e.target.parentElement.style.display = 'none';
                     }}
                   />
@@ -274,20 +293,22 @@ function ArticleModal({ article, currentUser, isOpen, onClose, onArticleUpdate }
                     <line x1="8" y1="2" x2="8" y2="6"></line>
                     <line x1="3" y1="10" x2="21" y2="10"></line>
                   </svg>
-                  <span>{formatDate(article.published_at)}</span>
+                  {/* ✅ FIXED: Use article.publishedDate (database field) */}
+                  <span>{formatDate(article.publishedDate || article.published_at)}</span>
                 </div>
 
                 <div className="mb-6">
                   <h3 className="text-[#E1E7EF] font-semibold mb-2">Summary</h3>
                   <p className="text-[#7D8590] text-sm leading-relaxed">
                     {article.description || article.summary}{' '}
+                    {/* ✅ FIXED: Use article.link (database field) */}
                     <a
-                      href={article.url}
+                      href={article.link || article.url}
                       target="_blank"
                       rel="noopener noreferrer"
                       className="text-[#667eea] hover:text-[#5568d3] hover:underline"
                     >
-                      Continue reading on {article.source} »
+                      Continue reading on {displaySource} »
                     </a>
                   </p>
                 </div>
@@ -325,8 +346,9 @@ function ArticleModal({ article, currentUser, isOpen, onClose, onArticleUpdate }
                   </div>
                 </div>
 
+                {/* ✅ FIXED: Use article.link (database field) */}
                 <a
-                  href={article.url}
+                  href={article.link || article.url}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="block w-full mb-6"
@@ -459,10 +481,13 @@ function ArticleModal({ article, currentUser, isOpen, onClose, onArticleUpdate }
   );
 }
 
-// ArticleCard component with "Read post" button
+// ArticleCard component with "Read post" button and direct image loading
 export default function ArticleCard({ article, currentUser, onArticleUpdate, onBookmarkChange }) {
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [localArticle, setLocalArticle] = useState(article);
+
+  // ✅ Direct image URL (no proxy to prevent 429 rate limiting)
+  const imageUrl = localArticle.image || null;
 
   const handleArticleUpdate = (updatedArticle) => {
     setLocalArticle(updatedArticle);
@@ -485,10 +510,20 @@ export default function ArticleCard({ article, currentUser, onArticleUpdate, onB
     return `${Math.floor(diffDays / 365)}y ago`;
   };
 
-  // Handle "Read post" button click
+  // ✅ FIXED: Use article.link (database field) with validation
   const handleReadPost = (e) => {
     e.stopPropagation();
-    window.open(localArticle.url, '_blank', 'noopener,noreferrer');
+    
+    const articleUrl = localArticle.link || localArticle.url; // Fallback for compatibility
+    
+    if (!articleUrl || articleUrl.trim() === '') {
+      console.error('❌ No URL for article:', localArticle.title);
+      alert('Article URL not available');
+      return;
+    }
+    
+    console.log('🔗 Opening:', articleUrl);
+    window.open(articleUrl, '_blank', 'noopener,noreferrer');
   };
 
   return (
@@ -507,19 +542,25 @@ export default function ArticleCard({ article, currentUser, onArticleUpdate, onB
           <ExternalLink size={16} />
         </button>
 
-        {localArticle.image_url ? (
+        {imageUrl ? (
           <div className="relative w-full h-48 bg-[#161B22] overflow-hidden">
             <img
-              src={localArticle.image_url}
+              src={imageUrl}
               alt={localArticle.title}
               className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+              referrerPolicy="no-referrer"  // Prevents Medium from blocking based on referrer
+              crossOrigin="anonymous"        // Handles CORS properly
+              loading="lazy"                 // Performance optimization
               onError={(e) => {
+                // Hide both the image and its container if loading fails
                 e.target.style.display = 'none';
+                e.target.parentElement?.classList.add('hidden');
               }}
             />
             <div className="absolute bottom-3 left-3">
               <span className="px-3 py-1 bg-[#667eea]/90 text-white text-xs font-medium rounded-full uppercase tracking-wider backdrop-blur-sm">
-                {localArticle.source || 'Article'}
+                {/* ✅ FIXED: Use article.sourceName (database field) */}
+                {localArticle.sourceName || localArticle.source || 'Article'}
               </span>
             </div>
           </div>
@@ -532,12 +573,14 @@ export default function ArticleCard({ article, currentUser, onArticleUpdate, onB
                 </svg>
               </div>
               <div className="text-[#7D8590] text-xs font-medium uppercase tracking-wider">
-                {localArticle.source || 'Article'}
+                {/* ✅ FIXED: Use article.sourceName (database field) */}
+                {localArticle.sourceName || localArticle.source || 'Article'}
               </div>
             </div>
             <div className="absolute bottom-3 left-3">
               <span className="px-3 py-1 bg-[#667eea]/90 text-white text-xs font-medium rounded-full uppercase tracking-wider backdrop-blur-sm">
-                {localArticle.source || 'Article'}
+                {/* ✅ FIXED: Use article.sourceName (database field) */}
+                {localArticle.sourceName || localArticle.source || 'Article'}
               </span>
             </div>
           </div>
@@ -568,7 +611,8 @@ export default function ArticleCard({ article, currentUser, onArticleUpdate, onB
               </span>
             </div>
             <div className="flex items-center gap-2">
-              <span>{formatDate(localArticle.published_at)}</span>
+              {/* ✅ FIXED: Use article.publishedDate (database field) */}
+              <span>{formatDate(localArticle.publishedDate || localArticle.published_at)}</span>
               <BookmarkButton
                 articleId={localArticle.id}
                 onBookmarkChange={onBookmarkChange}

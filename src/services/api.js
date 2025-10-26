@@ -54,8 +54,13 @@ class ApiService {
       // Sort (newest, top, discussed)
       if (filters.sort) params.append('sort', filters.sort);
       
-      // ✅ Source filter - ADD THIS
+      // Source filter
       if (filters.source) params.append('source', filters.source);
+      
+      // 🆕 NEW: Multiple source IDs filter
+      if (filters.sourceIds && filters.sourceIds.length > 0) {
+        params.append('sourceIds', filters.sourceIds.join(','));
+      }
       
       const url = `${API_BASE_URL}/api/articles/latest?${params.toString()}`;
       
@@ -385,6 +390,46 @@ class ApiService {
       return await this.fetchWithAuth(`${API_BASE_URL}/api/bookmarks`);
     } catch (error) {
       console.error('Error fetching bookmarks:', error);
+      throw error;
+    }
+  }
+
+  // ==========================================
+  // 🆕 NEW: SOURCES & PREFERENCES
+  // ==========================================
+
+  async getAllSources() {
+    try {
+      const response = await fetch(`${API_BASE_URL}/api/sources/all`);
+      
+      if (!response.ok) {
+        throw new Error(`HTTP error! status: ${response.status}`);
+      }
+      
+      return response.json();
+    } catch (error) {
+      console.error('Error fetching all sources:', error);
+      throw error;
+    }
+  }
+
+  async updateSourcePreferences(preferences) {
+    try {
+      return await this.fetchWithAuth(`${API_BASE_URL}/api/user/preferences/sources`, {
+        method: 'PUT',
+        body: JSON.stringify(preferences)
+      });
+    } catch (error) {
+      console.error('Error updating source preferences:', error);
+      throw error;
+    }
+  }
+
+  async getUserPreferences() {
+    try {
+      return await this.fetchWithAuth(`${API_BASE_URL}/api/user/preferences`);
+    } catch (error) {
+      console.error('Error fetching user preferences:', error);
       throw error;
     }
   }
