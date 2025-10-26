@@ -18,18 +18,18 @@ export default function SourcePanel({ onSourcesChange, selectedSources, isOpen, 
       setLoading(true);
       const data = await api.getAllSources();
       
-      // ✅ FIX: Ensure all source IDs are integers
-      const sourcesWithIntIds = (data.sources || []).map(source => ({
+      // ✅ FIX: Ensure all source IDs are converted to strings for consistency
+      const sourcesWithStringIds = (data.sources || []).map(source => ({
         ...source,
-        id: parseInt(source.id, 10) // Convert to integer
+        id: String(source.id) // Convert to string
       }));
       
-      console.log('📥 Loaded sources:', sourcesWithIntIds.length, 'sources');
-      console.log('🔢 Sample source IDs:', sourcesWithIntIds.slice(0, 3).map(s => ({ id: s.id, type: typeof s.id })));
+      console.log('📥 Loaded sources:', sourcesWithStringIds.length, 'sources');
+      console.log('🔤 All IDs are strings:', sourcesWithStringIds.slice(0, 3).map(s => ({ id: s.id, type: typeof s.id })));
       
-      setSources(sourcesWithIntIds);
+      setSources(sourcesWithStringIds);
     } catch (error) {
-      console.error('Error fetching sources:', error);
+      console.error('❌ Error fetching sources:', error);
     } finally {
       setLoading(false);
     }
@@ -81,17 +81,23 @@ export default function SourcePanel({ onSourcesChange, selectedSources, isOpen, 
   };
 
   const toggleSource = async (sourceId) => {
-    // ✅ FIX: Ensure sourceId is an integer
-    const intId = parseInt(sourceId, 10);
+    // ✅ FIX: Ensure consistent string comparison
+    const stringId = String(sourceId);
+    const stringSelectedSources = selectedSources.map(id => String(id));
+    
     let newSelected;
     
-    if (selectedSources.includes(intId)) {
-      newSelected = selectedSources.filter(id => id !== intId);
+    if (stringSelectedSources.includes(stringId)) {
+      // Remove this source
+      newSelected = stringSelectedSources.filter(id => id !== stringId);
+      console.log('➖ Removed source:', stringId);
     } else {
-      newSelected = [...selectedSources, intId];
+      // Add this source
+      newSelected = [...stringSelectedSources, stringId];
+      console.log('➕ Added source:', stringId);
     }
 
-    console.log('🔄 Toggled source:', intId, '-> New selection:', newSelected);
+    console.log('🔄 New selection:', newSelected.length, 'sources');
 
     onSourcesChange(newSelected);
     
@@ -100,8 +106,8 @@ export default function SourcePanel({ onSourcesChange, selectedSources, isOpen, 
   };
 
   const selectAll = async () => {
-    // ✅ FIX: Ensure all IDs are integers
-    const allSourceIds = sources.map(s => parseInt(s.id, 10));
+    // ✅ FIX: Get all source IDs as strings
+    const allSourceIds = sources.map(s => String(s.id));
     console.log('✅ Select all:', allSourceIds.length, 'sources');
     onSourcesChange(allSourceIds);
     await savePreferences(allSourceIds, 'all');
@@ -117,18 +123,17 @@ export default function SourcePanel({ onSourcesChange, selectedSources, isOpen, 
     try {
       setSaving(true);
       
-      // ✅ FIX: Double-check all IDs are integers before sending
-      const intSourceIds = sourceIds.map(id => parseInt(id, 10));
+      // ✅ FIX: Ensure all IDs are strings before sending
+      const stringSourceIds = sourceIds.map(id => String(id));
       
       console.log('💾 Saving preferences:', {
-        sourceIds: intSourceIds,
+        sourceIds: stringSourceIds.slice(0, 5),
         mode,
-        count: intSourceIds.length,
-        types: intSourceIds.map(id => typeof id)
+        count: stringSourceIds.length
       });
       
       await api.updateSourcePreferences({
-        selectedSources: intSourceIds,
+        selectedSources: stringSourceIds,
         sourceFilterMode: mode
       });
       
@@ -140,7 +145,8 @@ export default function SourcePanel({ onSourcesChange, selectedSources, isOpen, 
     }
   };
 
-  const selectedCount = selectedSources.length;
+  // ✅ FIX: Convert both to strings for consistent comparison
+  const selectedCount = selectedSources.map(id => String(id)).length;
   const totalCount = sources.length;
 
   if (!isOpen) {
@@ -243,9 +249,10 @@ export default function SourcePanel({ onSourcesChange, selectedSources, isOpen, 
                 {expandedCategories.has(category) && (
                   <div className="ml-6 mt-1 space-y-1">
                     {categorySources.map((source) => {
-                      // ✅ FIX: Ensure we're comparing integers
-                      const sourceIntId = parseInt(source.id, 10);
-                      const isSelected = selectedSources.includes(sourceIntId);
+                      // ✅ FIX: Ensure consistent string comparison
+                      const sourceStringId = String(source.id);
+                      const stringSelectedSources = selectedSources.map(id => String(id));
+                      const isSelected = stringSelectedSources.includes(sourceStringId);
                       
                       return (
                         <button

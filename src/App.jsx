@@ -12,7 +12,7 @@ import Bookmarks from './components/Bookmarks';
 import Sources from './components/Sources';
 import SourceDetail from './components/SourceDetail';
 import VerifyEmail from './components/VerifyEmail';
-import SourcePanel from './components/SourcePanel'; // 🆕 NEW IMPORT
+import SourcePanel from './components/SourcePanel';
 
 function App() {
   const [user, setUser] = useState(null);
@@ -29,8 +29,6 @@ function App() {
   const [showSources, setShowSources] = useState(false);
   const [selectedSource, setSelectedSource] = useState(null);
   const [showSourceDetail, setShowSourceDetail] = useState(false);
-
-  // NEW: Check if we're on the verify-email page
   const [isVerifyEmailPage, setIsVerifyEmailPage] = useState(false);
 
   // Infinite scroll state
@@ -38,12 +36,12 @@ function App() {
   const [hasMore, setHasMore] = useState(true);
   const [searchQuery, setSearchQuery] = useState('');
 
-  // 🆕 NEW: Source panel state
-  const [showSourcePanel, setShowSourcePanel] = useState(true); // Show by default on desktop
-  const [selectedSourceIds, setSelectedSourceIds] = useState([]); // Array of selected source IDs
-  const [preferencesLoaded, setPreferencesLoaded] = useState(false); // ✅ NEW: Track if preferences are loaded
+  // ✅ FIXED: Source panel state - start with empty array (means "all sources")
+  const [showSourcePanel, setShowSourcePanel] = useState(true);
+  const [selectedSourceIds, setSelectedSourceIds] = useState([]); // Empty = all sources
+  const [preferencesLoaded, setPreferencesLoaded] = useState(false);
 
-  // Check URL on mount to see if it's the verify-email page
+  // Check URL on mount
   useEffect(() => {
     const path = window.location.pathname;
     const search = window.location.search;
@@ -55,7 +53,7 @@ function App() {
     }
   }, []);
 
-  // Check if user is already logged in
+  // Check if user is logged in
   useEffect(() => {
     if (isVerifyEmailPage) return;
     
@@ -69,14 +67,14 @@ function App() {
     setLoading(false);
   }, [isVerifyEmailPage]);
 
-  // 🆕 NEW: Load user preferences including selected sources
+  // Load user preferences
   useEffect(() => {
     if (user && !preferencesLoaded) {
       loadUserPreferences();
     }
   }, [user, preferencesLoaded]);
 
-  // 🆕 NEW: Load user's source preferences
+  // ✅ FIXED: Load preferences with proper string handling
   const loadUserPreferences = async () => {
     try {
       console.log('📥 Loading user preferences...');
@@ -85,58 +83,39 @@ function App() {
       console.log('✅ Preferences loaded:', prefs);
       
       if (prefs.preferences?.selectedSources && prefs.preferences.selectedSources.length > 0) {
-        // ✅ FIX: Ensure all source IDs are integers
-        const intSourceIds = prefs.preferences.selectedSources.map(id => parseInt(id, 10));
-        console.log(`📌 Setting ${intSourceIds.length} selected sources (as integers)`);
-        setSelectedSourceIds(intSourceIds);
+        // ✅ FIX: Ensure all source IDs are strings
+        const stringSourceIds = prefs.preferences.selectedSources.map(id => String(id));
+        console.log(`📌 Setting ${stringSourceIds.length} selected sources from preferences`);
+        setSelectedSourceIds(stringSourceIds);
       } else {
-        // ✅ FIXED: Default to empty array (show all sources)
-        console.log('📌 No saved preferences, loading all sources as default');
-        try {
-          const sources = await api.getAllSources();
-          // ✅ FIX: Ensure all source IDs are integers
-          const allIds = sources.sources.map(s => parseInt(s.id, 10));
-          console.log(`✅ Loaded ${allIds.length} sources as default (as integers)`);
-          setSelectedSourceIds(allIds);
-        } catch (err) {
-          console.error('❌ Error loading default sources:', err);
-          setSelectedSourceIds([]); // Empty array = show all
-        }
+        // ✅ CHANGED: Start with EMPTY array (means "show all sources")
+        console.log('📌 No saved preferences - starting with empty selection (all sources)');
+        setSelectedSourceIds([]);
       }
       
       setPreferencesLoaded(true);
     } catch (error) {
       console.error('❌ Error loading preferences:', error);
-      // ✅ FIXED: On error, load all sources
-      try {
-        const sources = await api.getAllSources();
-        // ✅ FIX: Ensure all source IDs are integers
-        const allIds = sources.sources.map(s => parseInt(s.id, 10));
-        setSelectedSourceIds(allIds);
-      } catch (err) {
-        console.error('❌ Error loading sources on fallback:', err);
-        setSelectedSourceIds([]);
-      }
+      // ✅ On error, default to empty (show all)
+      setSelectedSourceIds([]);
       setPreferencesLoaded(true);
     }
   };
 
-  // 🆕 NEW: Handle source selection changes
+  // ✅ FIXED: Handle source changes with string conversion
   const handleSourcesChange = (newSourceIds) => {
-    // ✅ FIX: Ensure all IDs are integers
-    const intSourceIds = newSourceIds.map(id => parseInt(id, 10));
-    console.log(`🔄 Source selection changed: ${intSourceIds.length} sources selected (as integers)`);
-    setSelectedSourceIds(intSourceIds);
+    // ✅ FIX: Ensure all IDs are strings
+    const stringSourceIds = newSourceIds.map(id => String(id));
+    console.log(`🔄 Source selection changed: ${stringSourceIds.length} sources selected`);
+    setSelectedSourceIds(stringSourceIds);
     setPage(1);
     setHasMore(true);
-    // Articles will be re-fetched via useEffect
   };
 
-  // 📄 UPDATED: Fetch articles with source filtering
+  // ✅ FIXED: Fetch articles with proper source filtering
   const fetchArticles = useCallback(async (pageNum = 1, reset = false) => {
-    // ✅ FIXED: Wait for preferences to load before fetching
     if (!user || !preferencesLoaded) {
-      console.log('⏸️ Waiting for user and preferences to load...');
+      console.log('⏸️ Waiting for user and preferences...');
       return;
     }
     
@@ -147,13 +126,11 @@ function App() {
         setLoadingMore(true);
       }
       
-      // ✅ IMPROVED: Better logging
       console.log('🔍 Fetching articles with:', {
         page: pageNum,
-        selectedSourceIds: selectedSourceIds.length,
+        selectedSourceIdsCount: selectedSourceIds.length,
         category: selectedCategory,
-        search: searchQuery,
-        source: selectedSource
+        search: searchQuery
       });
       
       const response = await api.getLatestArticles({
@@ -162,7 +139,9 @@ function App() {
         search: searchQuery,
         category: selectedCategory,
         source: selectedSource,
-        sourceIds: selectedSourceIds.length > 0 ? selectedSourceIds : undefined // 🆕 NEW
+        // ✅ FIX: Only send sourceIds if user has made selections
+        // Empty array = show all sources
+        sourceIds: selectedSourceIds.length > 0 ? selectedSourceIds : undefined
       });
       
       console.log(`✅ Fetched ${response.articles.length} articles`);
@@ -193,11 +172,10 @@ function App() {
       setLoading(false);
       setLoadingMore(false);
     }
-  }, [user, preferencesLoaded, searchQuery, selectedCategory, selectedSource, selectedSourceIds, articles]); // 🆕 Added preferencesLoaded
+  }, [user, preferencesLoaded, searchQuery, selectedCategory, selectedSource, selectedSourceIds, articles]);
 
-  // 📄 UPDATED: Initial fetch includes selectedSourceIds and waits for preferences
+  // Fetch articles when dependencies change
   useEffect(() => {
-    // ✅ FIXED: Only fetch when preferences are loaded
     if (user && preferencesLoaded) {
       console.log('🚀 Triggering article fetch...');
       setPage(1);
@@ -227,7 +205,7 @@ function App() {
     return () => window.removeEventListener('scroll', handleScroll);
   }, [user, showProfile, showSources, loadingMore, hasMore, loading, page, fetchArticles]);
 
-  // Filter articles by category
+  // Filter articles
   useEffect(() => {
     setFilteredArticles(articles);
   }, [articles]);
@@ -247,8 +225,8 @@ function App() {
     setArticles([]);
     setShowProfile(false);
     setShowSources(false);
-    setPreferencesLoaded(false); // ✅ Reset preferences loaded state
-    setSelectedSourceIds([]); // ✅ Clear selected sources
+    setPreferencesLoaded(false);
+    setSelectedSourceIds([]);
   };
 
   const handleSearch = (query) => {
@@ -279,10 +257,10 @@ function App() {
   };
 
   const handleProfileUpdate = (updatedUserData) => {
-    console.log('🔥 Updating user profile in App.jsx:', updatedUserData);
+    console.log('🔥 Updating user profile:', updatedUserData);
     setUser(updatedUserData);
     localStorage.setItem('user', JSON.stringify(updatedUserData));
-    console.log('✅ User profile updated successfully');
+    console.log('✅ User profile updated');
   };
 
   const handleArticleUpdate = (updatedArticle) => {
@@ -307,8 +285,6 @@ function App() {
         } : a
       )
     );
-    
-    console.log('✅ Article updated:', updatedArticle);
   };
 
   // Show verify email page
@@ -321,7 +297,7 @@ function App() {
     return <Login onLogin={handleLogin} />;
   }
 
-  // ✅ IMPROVED: Show loading while preferences are being loaded
+  // Show loading
   if (loading && (articles.length === 0 || !preferencesLoaded) && !showProfile && !showSources) {
     return (
       <div className="min-h-screen bg-[#0E1217] flex items-center justify-center">
@@ -335,7 +311,6 @@ function App() {
     );
   }
 
-  // 📄 UPDATED: Main return with source panel integration
   return (
     <div className="min-h-screen bg-[#0E1217]">
       {showSourceDetail && selectedSource ? (
@@ -370,9 +345,7 @@ function App() {
         />
       ) : (
         <>
-          {/* 🆕 NEW: Main layout with source panel */}
           <div className="flex">
-            {/* 🆕 NEW: Source Panel */}
             <SourcePanel
               isOpen={showSourcePanel}
               onToggle={() => setShowSourcePanel(!showSourcePanel)}
@@ -380,7 +353,6 @@ function App() {
               onSourcesChange={handleSourcesChange}
             />
 
-            {/* Main Content Area */}
             <div className="flex-1 min-w-0">
               <Header 
                 user={user} 
@@ -409,7 +381,7 @@ function App() {
                 <div className="mb-4">
                   <p className="text-[#7D8590] text-sm">
                     Showing {filteredArticles.length} {filteredArticles.length === 1 ? 'article' : 'articles'}
-                    {selectedSourceIds.length > 0 && selectedSourceIds.length < 50 && (
+                    {selectedSourceIds.length > 0 && (
                       <span className="ml-2">from {selectedSourceIds.length} selected sources</span>
                     )}
                   </p>
@@ -427,19 +399,9 @@ function App() {
                     <h2 className="text-2xl font-semibold text-[#E1E7EF] mb-2">
                       No articles found
                     </h2>
-                    <p className="text-[#7D8590] mb-4">
-                      {selectedSourceIds.length === 0 
-                        ? 'Select some sources from the sidebar to see articles'
-                        : 'Try adjusting your search or category filter'}
+                    <p className="text-[#7D8590]">
+                      Try adjusting your search or category filter
                     </p>
-                    {selectedSourceIds.length === 0 && (
-                      <button
-                        onClick={() => setShowSourcePanel(true)}
-                        className="mt-4 px-6 py-2 bg-[#667eea] text-white rounded-lg hover:bg-[#5568d3] transition-colors"
-                      >
-                        Select Sources
-                      </button>
-                    )}
                   </div>
                 ) : (
                   <>
