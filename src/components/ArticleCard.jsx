@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import { ExternalLink, X, ChevronUp, ChevronDown, MessageSquare, Copy, Check } from 'lucide-react';
 import CommentSection from './CommentSection';
-import BookmarkButton from './BookmarkButton'; // ← ADD THIS
+import BookmarkButton from './BookmarkButton';
 
 const API_BASE_URL = 'https://qa-daily-backend-production-95b9.up.railway.app/api';
 
@@ -24,14 +24,12 @@ function ArticleModal({ article, currentUser, isOpen, onClose, onArticleUpdate }
 
   const loadUserVote = async () => {
     if (!article?.id) return;
-    
     try {
       const response = await fetch(`${API_BASE_URL}/articles/${article.id}/user-vote`, {
         headers: {
           'Authorization': `Bearer ${localStorage.getItem('token')}`,
         },
       });
-      
       if (response.ok) {
         const data = await response.json();
         setUserVote(data.vote_type);
@@ -43,13 +41,12 @@ function ArticleModal({ article, currentUser, isOpen, onClose, onArticleUpdate }
 
   useEffect(() => {
     if (!isOpen) return;
-    
     const scrollY = window.scrollY;
     document.body.style.overflow = 'hidden';
     document.body.style.position = 'fixed';
     document.body.style.top = `-${scrollY}px`;
     document.body.style.width = '100%';
-    
+
     return () => {
       document.body.style.overflow = '';
       document.body.style.position = '';
@@ -61,7 +58,6 @@ function ArticleModal({ article, currentUser, isOpen, onClose, onArticleUpdate }
 
   useEffect(() => {
     if (!isOpen) return;
-    
     const handleEsc = (e) => {
       if (e.key === 'Escape') onClose();
     };
@@ -71,7 +67,6 @@ function ArticleModal({ article, currentUser, isOpen, onClose, onArticleUpdate }
 
   if (!isOpen || !article) return null;
 
-  // ✅ FIXED: Voting with backend persistence
   const handleVote = async (voteType) => {
     if (isVoting) return;
     setIsVoting(true);
@@ -83,7 +78,7 @@ function ArticleModal({ article, currentUser, isOpen, onClose, onArticleUpdate }
     let newUpvotes = localUpvotes;
     let newDownvotes = localDownvotes;
     let newUserVote = userVote;
-    
+
     if (userVote === voteType) {
       newUserVote = null;
       if (voteType === 'up') {
@@ -97,7 +92,6 @@ function ArticleModal({ article, currentUser, isOpen, onClose, onArticleUpdate }
       } else if (userVote === 'down') {
         newDownvotes = localDownvotes - 1;
       }
-      
       newUserVote = voteType;
       if (voteType === 'up') {
         newUpvotes = newUpvotes + 1;
@@ -132,10 +126,9 @@ function ArticleModal({ article, currentUser, isOpen, onClose, onArticleUpdate }
       if (!response.ok) throw new Error('Failed to save vote');
 
       const data = await response.json();
-      
       setLocalUpvotes(data.upvotes);
       setLocalDownvotes(data.downvotes);
-      
+
       if (onArticleUpdate) {
         onArticleUpdate({
           ...article,
@@ -146,11 +139,9 @@ function ArticleModal({ article, currentUser, isOpen, onClose, onArticleUpdate }
       }
     } catch (error) {
       console.error('Error saving vote:', error);
-      
       setUserVote(previousVote);
       setLocalUpvotes(previousUpvotes);
       setLocalDownvotes(previousDownvotes);
-      
       if (onArticleUpdate) {
         onArticleUpdate({
           ...article,
@@ -159,7 +150,6 @@ function ArticleModal({ article, currentUser, isOpen, onClose, onArticleUpdate }
           comment_count: localCommentCount
         });
       }
-      
       alert('Failed to save vote. Please try again.');
     } finally {
       setIsVoting(false);
@@ -168,10 +158,9 @@ function ArticleModal({ article, currentUser, isOpen, onClose, onArticleUpdate }
 
   const handleCommentCountChange = (newCount) => {
     setLocalCommentCount(newCount);
-    
     if (onArticleUpdate) {
-      onArticleUpdate({ 
-        ...article, 
+      onArticleUpdate({
+        ...article,
         comment_count: newCount,
         upvotes: localUpvotes,
         downvotes: localDownvotes
@@ -182,14 +171,12 @@ function ArticleModal({ article, currentUser, isOpen, onClose, onArticleUpdate }
   const handleShare = (platform) => {
     const url = encodeURIComponent(article.url);
     const title = encodeURIComponent(article.title);
-    
     const shareUrls = {
       twitter: `https://twitter.com/intent/tweet?url=${url}&text=${title}`,
       facebook: `https://www.facebook.com/sharer/sharer.php?u=${url}`,
       linkedin: `https://www.linkedin.com/sharing/share-offsite/?url=${url}`,
       whatsapp: `https://wa.me/?text=${title}%20${url}`
     };
-
     window.open(shareUrls[platform], '_blank', 'width=600,height=400');
   };
 
@@ -201,8 +188,8 @@ function ArticleModal({ article, currentUser, isOpen, onClose, onArticleUpdate }
 
   const formatDate = (date) => {
     const published = new Date(date);
-    return published.toLocaleDateString('en-US', { 
-      month: 'short', 
+    return published.toLocaleDateString('en-US', {
+      month: 'short',
       day: 'numeric',
       year: 'numeric'
     });
@@ -214,25 +201,24 @@ function ArticleModal({ article, currentUser, isOpen, onClose, onArticleUpdate }
   };
 
   const authorName = article.author || article.submitter_name || 'Anonymous';
-  const authorImage = article.author_profile_image || 
-                      article.submitter_profile_image || 
-                      article.profile_image || 
-                      null;
+  const authorImage = article.author_profile_image ||
+    article.submitter_profile_image ||
+    article.profile_image ||
+    null;
   const displaySource = article.source || 'User Submission';
 
   return (
     <>
-      <div 
+      <div
         className="fixed inset-0 bg-black/80 z-[9998]"
         onClick={onClose}
       />
-      
-      <div 
+      <div
         className="fixed inset-0 z-[9999] p-4 overflow-y-auto"
         onClick={onClose}
       >
         <div className="max-w-5xl mx-auto my-8">
-          <div 
+          <div
             className="bg-[#161B22] rounded-2xl border border-[#30363D] shadow-2xl flex"
             onClick={(e) => e.stopPropagation()}
           >
@@ -295,10 +281,10 @@ function ArticleModal({ article, currentUser, isOpen, onClose, onArticleUpdate }
                   <h3 className="text-[#E1E7EF] font-semibold mb-2">Summary</h3>
                   <p className="text-[#7D8590] text-sm leading-relaxed">
                     {article.description || article.summary}{' '}
-                    <a 
-                      href={article.url} 
-                      target="_blank" 
-                      rel="noopener noreferrer" 
+                    <a
+                      href={article.url}
+                      target="_blank"
+                      rel="noopener noreferrer"
                       className="text-[#667eea] hover:text-[#5568d3] hover:underline"
                     >
                       Continue reading on {article.source} »
@@ -339,10 +325,10 @@ function ArticleModal({ article, currentUser, isOpen, onClose, onArticleUpdate }
                   </div>
                 </div>
 
-                <a 
-                  href={article.url} 
-                  target="_blank" 
-                  rel="noopener noreferrer" 
+                <a
+                  href={article.url}
+                  target="_blank"
+                  rel="noopener noreferrer"
                   className="block w-full mb-6"
                 >
                   <button className="w-full flex items-center justify-center gap-2 px-6 py-3 bg-gradient-to-r from-[#667eea] to-[#764ba2] text-white font-semibold rounded-xl hover:shadow-lg hover:shadow-[#667eea]/30 transition-all">
@@ -351,9 +337,9 @@ function ArticleModal({ article, currentUser, isOpen, onClose, onArticleUpdate }
                   </button>
                 </a>
 
-                <CommentSection 
-                  articleId={article.id} 
-                  currentUser={currentUser} 
+                <CommentSection
+                  articleId={article.id}
+                  currentUser={currentUser}
                   commentCount={localCommentCount}
                   onCommentCountChange={handleCommentCountChange}
                 />
@@ -403,7 +389,6 @@ function ArticleModal({ article, currentUser, isOpen, onClose, onArticleUpdate }
                 <h4 className="text-[#7D8590] text-xs uppercase tracking-wider font-semibold mb-4">
                   Share this article
                 </h4>
-                
                 <div className="flex flex-col gap-2">
                   <button
                     onClick={handleCopyLink}
@@ -474,7 +459,7 @@ function ArticleModal({ article, currentUser, isOpen, onClose, onArticleUpdate }
   );
 }
 
-// ArticleCard component remains the same - just exports the updated modal
+// ArticleCard component with "Read post" button
 export default function ArticleCard({ article, currentUser, onArticleUpdate, onBookmarkChange }) {
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [localArticle, setLocalArticle] = useState(article);
@@ -500,12 +485,28 @@ export default function ArticleCard({ article, currentUser, onArticleUpdate, onB
     return `${Math.floor(diffDays / 365)}y ago`;
   };
 
+  // Handle "Read post" button click
+  const handleReadPost = (e) => {
+    e.stopPropagation();
+    window.open(localArticle.url, '_blank', 'noopener,noreferrer');
+  };
+
   return (
     <>
-      <div 
+      <div
         onClick={() => setIsModalOpen(true)}
-        className="group bg-[#0D1117] rounded-xl border border-[#30363D] overflow-hidden hover:border-[#667eea] transition-all duration-300 cursor-pointer h-full flex flex-col"
+        className="group bg-[#0D1117] rounded-xl border border-[#30363D] overflow-hidden hover:border-[#667eea] transition-all duration-300 cursor-pointer h-full flex flex-col relative"
       >
+        {/* "Read post" Button - Top Right Corner */}
+        <button
+          onClick={handleReadPost}
+          className="absolute top-3 right-3 z-10 flex items-center gap-2 px-3 py-2 bg-[#161B22]/95 hover:bg-[#21262D] border border-[#30363D] hover:border-[#667eea] text-[#E1E7EF] text-sm font-medium rounded-lg transition-all backdrop-blur-sm opacity-0 group-hover:opacity-100"
+          aria-label="Read full article"
+        >
+          <span>Read post</span>
+          <ExternalLink size={16} />
+        </button>
+
         {localArticle.image_url ? (
           <div className="relative w-full h-48 bg-[#161B22] overflow-hidden">
             <img
@@ -516,7 +517,7 @@ export default function ArticleCard({ article, currentUser, onArticleUpdate, onB
                 e.target.style.display = 'none';
               }}
             />
-            <div className="absolute top-3 right-3">
+            <div className="absolute bottom-3 left-3">
               <span className="px-3 py-1 bg-[#667eea]/90 text-white text-xs font-medium rounded-full uppercase tracking-wider backdrop-blur-sm">
                 {localArticle.source || 'Article'}
               </span>
@@ -534,7 +535,7 @@ export default function ArticleCard({ article, currentUser, onArticleUpdate, onB
                 {localArticle.source || 'Article'}
               </div>
             </div>
-            <div className="absolute top-3 right-3">
+            <div className="absolute bottom-3 left-3">
               <span className="px-3 py-1 bg-[#667eea]/90 text-white text-xs font-medium rounded-full uppercase tracking-wider backdrop-blur-sm">
                 {localArticle.source || 'Article'}
               </span>
@@ -568,8 +569,8 @@ export default function ArticleCard({ article, currentUser, onArticleUpdate, onB
             </div>
             <div className="flex items-center gap-2">
               <span>{formatDate(localArticle.published_at)}</span>
-              <BookmarkButton 
-                articleId={localArticle.id} 
+              <BookmarkButton
+                articleId={localArticle.id}
                 onBookmarkChange={onBookmarkChange}
               />
             </div>

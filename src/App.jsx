@@ -3,15 +3,15 @@ import Header from './components/Header';
 import FilterBar from './components/FilterBar';
 import ArticleCard from './components/ArticleCard';
 import Loading from './components/Loading';
-import Login from './components/Login';
+import Login from './components/login';
 import SubmitArticle from './components/SubmitArticle';
 import api from './services/api';
 import Profile from './components/Profile';
 import { deduplicateArticles } from './utils/deduplicationUtils';
 import Bookmarks from './components/Bookmarks';
-import Sources from './components/Sources'; // ✅ ADD THIS
-import SourceDetail from './components/SourceDetail'; // ← ADD THIS
-
+import Sources from './components/Sources';
+import SourceDetail from './components/SourceDetail';
+import VerifyEmail from './components/VerifyEmail';
 
 function App() {
   const [user, setUser] = useState(null);
@@ -25,18 +25,34 @@ function App() {
   const [successMessage, setSuccessMessage] = useState('');
   const [showProfile, setShowProfile] = useState(false);
   const [showBookmarks, setShowBookmarks] = useState(false);
-  const [showSources, setShowSources] = useState(false); // ✅ ADD THIS
-  const [selectedSource, setSelectedSource] = useState(null); // ✅ ADD THIS
-  const [showSourceDetail, setShowSourceDetail] = useState(false); // ← ADD THIS
+  const [showSources, setShowSources] = useState(false);
+  const [selectedSource, setSelectedSource] = useState(null);
+  const [showSourceDetail, setShowSourceDetail] = useState(false);
 
+  // NEW: Check if we're on the verify-email page
+  const [isVerifyEmailPage, setIsVerifyEmailPage] = useState(false);
 
   // Infinite scroll state
   const [page, setPage] = useState(1);
   const [hasMore, setHasMore] = useState(true);
   const [searchQuery, setSearchQuery] = useState('');
 
+  // Check URL on mount to see if it's the verify-email page
+  useEffect(() => {
+    const path = window.location.pathname;
+    const search = window.location.search;
+    
+    if (path.includes('verify-email') || search.includes('token=')) {
+      setIsVerifyEmailPage(true);
+      setLoading(false);
+      return;
+    }
+  }, []);
+
   // Check if user is already logged in
   useEffect(() => {
+    if (isVerifyEmailPage) return; // Skip if on verify page
+    
     const token = localStorage.getItem('token');
     const savedUser = localStorage.getItem('user');
     
@@ -45,7 +61,7 @@ function App() {
     }
     
     setLoading(false);
-  }, []);
+  }, [isVerifyEmailPage]);
 
   // Fetch articles
   const fetchArticles = useCallback(async (pageNum = 1, reset = false) => {
@@ -63,10 +79,9 @@ function App() {
         limit: 30,
         search: searchQuery,
         category: selectedCategory,
-        source: selectedSource // ✅ ADD THIS
+        source: selectedSource
       });
       
-      // ✅ Deduplicate articles before setting state
       const deduplicatedNewArticles = deduplicateArticles(response.articles, {
         byUrl: true,
         byNormalizedUrl: true,
@@ -76,7 +91,6 @@ function App() {
       if (reset || pageNum === 1) {
         setArticles(deduplicatedNewArticles);
       } else {
-        // ✅ When loading more, deduplicate against existing articles too
         const combined = [...articles, ...deduplicatedNewArticles];
         const uniqueCombined = deduplicateArticles(combined, {
           byUrl: true,
@@ -94,7 +108,7 @@ function App() {
       setLoading(false);
       setLoadingMore(false);
     }
-  }, [user, searchQuery, selectedCategory, selectedSource, articles]); // ✅ ADD selectedSource
+  }, [user, searchQuery, selectedCategory, selectedSource, articles]);
 
   // Initial fetch when user logs in
   useEffect(() => {
@@ -102,11 +116,11 @@ function App() {
       setPage(1);
       fetchArticles(1, true);
     }
-  }, [user, selectedCategory, searchQuery, selectedSource]); // ✅ ADD selectedSource
+  }, [user, selectedCategory, searchQuery, selectedSource]);
 
   // Infinite scroll
   useEffect(() => {
-    if (!user || showProfile || showSources) return; // ✅ ADD showSources
+    if (!user || showProfile || showSources) return;
     
     const handleScroll = () => {
       if (loadingMore || !hasMore || loading) return;
@@ -124,7 +138,7 @@ function App() {
 
     window.addEventListener('scroll', handleScroll);
     return () => window.removeEventListener('scroll', handleScroll);
-  }, [user, showProfile, showSources, loadingMore, hasMore, loading, page, fetchArticles]); // ✅ ADD showSources
+  }, [user, showProfile, showSources, loadingMore, hasMore, loading, page, fetchArticles]);
 
   // Filter articles by category
   useEffect(() => {
@@ -133,6 +147,11 @@ function App() {
 
   const handleLogin = (userData) => {
     setUser(userData);
+    setIsVerifyEmailPage(false); // Exit verify page after login
+    // Clear URL if it had token
+    if (window.location.search.includes('token=')) {
+      window.history.replaceState({}, document.title, '/');
+    }
   };
 
   const handleLogout = () => {
@@ -141,19 +160,19 @@ function App() {
     setUser(null);
     setArticles([]);
     setShowProfile(false);
-    setShowSources(false); // ✅ ADD THIS
+    setShowSources(false);
   };
 
   const handleSearch = (query) => {
     setSearchQuery(query);
-    setSelectedSource(null); // ✅ Clear source filter when searching
+    setSelectedSource(null);
     setPage(1);
     setHasMore(true);
   };
 
   const handleCategoryChange = (category) => {
     setSelectedCategory(category);
-    setSelectedSource(null); // ✅ Clear source filter when changing category
+    setSelectedSource(null);
     setPage(1);
     setHasMore(true);
   };
@@ -165,14 +184,12 @@ function App() {
     fetchArticles(1, true);
   };
 
-  // ✅ ADD THIS FUNCTION
   const handleSourceSelect = (sourceName) => {
-  console.log('Selected source:', sourceName);
-  setSelectedSource(sourceName);
-  setShowSourceDetail(true); // ← Show source detail page instead of going back
-};
+    console.log('Selected source:', sourceName);
+    setSelectedSource(sourceName);
+    setShowSourceDetail(true);
+  };
 
-  // Handle profile update
   const handleProfileUpdate = (updatedUserData) => {
     console.log('🔥 Updating user profile in App.jsx:', updatedUserData);
     setUser(updatedUserData);
@@ -180,7 +197,6 @@ function App() {
     console.log('✅ User profile updated successfully');
   };
 
-  // Handle article update
   const handleArticleUpdate = (updatedArticle) => {
     setArticles(prevArticles => 
       prevArticles.map(a => 
@@ -207,6 +223,11 @@ function App() {
     console.log('✅ Article updated:', updatedArticle);
   };
 
+  // NEW: Show verify email page if on that route
+  if (isVerifyEmailPage) {
+    return <VerifyEmail onVerified={handleLogin} />;
+  }
+
   // Show login page if not authenticated
   if (!user) {
     return <Login onLogin={handleLogin} />;
@@ -222,135 +243,122 @@ function App() {
   }
 
   return (
-  <div className="min-h-screen bg-[#0E1217]">
-    {/* Show Source Detail Page */}
-    {showSourceDetail && selectedSource ? (
-      <SourceDetail
-        sourceName={selectedSource}
-        onBack={() => {
-          setShowSourceDetail(false);
-          setSelectedSource(null);
-          setShowSources(true); // Go back to sources list
-        }}
-        currentUser={user}
-        onArticleUpdate={handleArticleUpdate}
-      />
-    ) : 
-    /* Show Sources Page */
-    showSources ? (
-      <Sources 
-        onBack={() => setShowSources(false)}
-        onSourceSelect={handleSourceSelect}
-      />
-    ) : 
-    /* Show Bookmarks Page */
-    showBookmarks ? (
-      <Bookmarks 
-        onBack={() => setShowBookmarks(false)} 
-        currentUser={user}
-      />
-    ) :
-    /* Show Profile Page */
-    showProfile ? (
-      <Profile 
-        onBack={() => setShowProfile(false)} 
-        onLogout={handleLogout}
-        onProfileUpdate={handleProfileUpdate}
-      />
-    ) : (
-      <>
-        {/* Articles View */}
-        <Header 
-          user={user} 
-          onLogout={handleLogout}
-          onSearch={handleSearch}
-          onSubmitClick={() => setShowSubmitModal(true)}
-          onProfileClick={() => setShowProfile(true)}
-          onBookmarksClick={() => setShowBookmarks(true)}
-          onSourcesClick={() => setShowSources(true)}
+    <div className="min-h-screen bg-[#0E1217]">
+      {showSourceDetail && selectedSource ? (
+        <SourceDetail
+          sourceName={selectedSource}
+          onBack={() => {
+            setShowSourceDetail(false);
+            setSelectedSource(null);
+            setShowSources(true);
+          }}
+          currentUser={user}
+          onArticleUpdate={handleArticleUpdate}
         />
-        
-        {/* Success Message */}
-        {successMessage && (
-          <div className="fixed top-4 right-4 bg-green-500 text-white px-6 py-3 rounded-lg shadow-lg z-50 animate-bounce">
-            {successMessage}
-          </div>
-        )}
-
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
-          {/* Filter Bar */}
-          <div className="mb-6">
-            <FilterBar 
-              selectedCategory={selectedCategory}
-              onCategoryChange={handleCategoryChange}
-            />
-          </div>
-
-          {/* Articles Count */}
-          <div className="mb-4">
-            <p className="text-[#7D8590] text-sm">
-              Showing {filteredArticles.length} {filteredArticles.length === 1 ? 'article' : 'articles'}
-            </p>
-          </div>
-
-          {/* Error Message */}
-          {error && (
-            <div className="bg-red-500/10 border border-red-500/30 rounded-lg p-4 mb-6">
-              <p className="text-red-400">{error}</p>
+      ) : 
+      showSources ? (
+        <Sources 
+          onBack={() => setShowSources(false)}
+          onSourceSelect={handleSourceSelect}
+        />
+      ) : 
+      showBookmarks ? (
+        <Bookmarks 
+          onBack={() => setShowBookmarks(false)} 
+          currentUser={user}
+        />
+      ) :
+      showProfile ? (
+        <Profile 
+          onBack={() => setShowProfile(false)} 
+          onLogout={handleLogout}
+          onProfileUpdate={handleProfileUpdate}
+        />
+      ) : (
+        <>
+          <Header 
+            user={user} 
+            onLogout={handleLogout}
+            onSearch={handleSearch}
+            onSubmitClick={() => setShowSubmitModal(true)}
+            onProfileClick={() => setShowProfile(true)}
+            onBookmarksClick={() => setShowBookmarks(true)}
+            onSourcesClick={() => setShowSources(true)}
+          />
+          
+          {successMessage && (
+            <div className="fixed top-4 right-4 bg-green-500 text-white px-6 py-3 rounded-lg shadow-lg z-50 animate-bounce">
+              {successMessage}
             </div>
           )}
 
-          {/* Articles Grid */}
-          {filteredArticles.length === 0 && !loading ? (
-            <div className="text-center py-20">
-              <div className="text-6xl mb-4">🔍</div>
-              <h2 className="text-2xl font-semibold text-[#E1E7EF] mb-2">
-                No articles found
-              </h2>
-              <p className="text-[#7D8590]">
-                Try adjusting your search or category filter
+          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
+            <div className="mb-6">
+              <FilterBar 
+                selectedCategory={selectedCategory}
+                onCategoryChange={handleCategoryChange}
+              />
+            </div>
+
+            <div className="mb-4">
+              <p className="text-[#7D8590] text-sm">
+                Showing {filteredArticles.length} {filteredArticles.length === 1 ? 'article' : 'articles'}
               </p>
             </div>
-          ) : (
-            <>
-              <div className="grid grid-cols-[repeat(auto-fill,minmax(320px,1fr))] gap-6">
-                {filteredArticles.map((article) => (
-                  <ArticleCard 
-                    key={article.id} 
-                    article={article} 
-                    currentUser={user}
-                    onArticleUpdate={handleArticleUpdate}  
-                  />
-                ))}
+
+            {error && (
+              <div className="bg-red-500/10 border border-red-500/30 rounded-lg p-4 mb-6">
+                <p className="text-red-400">{error}</p>
               </div>
+            )}
 
-              {/* Loading More */}
-              {loadingMore && (
-                <div className="flex justify-center items-center py-8">
-                  <div className="animate-spin rounded-full h-10 w-10 border-t-2 border-b-2 border-[#667eea]"></div>
+            {filteredArticles.length === 0 && !loading ? (
+              <div className="text-center py-20">
+                <div className="text-6xl mb-4">🔍</div>
+                <h2 className="text-2xl font-semibold text-[#E1E7EF] mb-2">
+                  No articles found
+                </h2>
+                <p className="text-[#7D8590]">
+                  Try adjusting your search or category filter
+                </p>
+              </div>
+            ) : (
+              <>
+                <div className="grid grid-cols-[repeat(auto-fill,minmax(320px,1fr))] gap-6">
+                  {filteredArticles.map((article) => (
+                    <ArticleCard 
+                      key={article.id} 
+                      article={article} 
+                      currentUser={user}
+                      onArticleUpdate={handleArticleUpdate}  
+                    />
+                  ))}
                 </div>
-              )}
 
-              {/* End Message */}
-              {!hasMore && articles.length > 0 && !loading && (
-                <div className="text-center py-8 text-[#7D8590]">
-                  <p>You've reached the end! 🎉</p>
-                </div>
-              )}
-            </>
-          )}
-        </div>
+                {loadingMore && (
+                  <div className="flex justify-center items-center py-8">
+                    <div className="animate-spin rounded-full h-10 w-10 border-t-2 border-b-2 border-[#667eea]"></div>
+                  </div>
+                )}
 
-        {/* Submit Modal */}
-        <SubmitArticle
-          isOpen={showSubmitModal}
-          onClose={() => setShowSubmitModal(false)}
-          onSuccess={handleSubmitSuccess}
-        />
-      </>
-    )}
-  </div>
-);
+                {!hasMore && articles.length > 0 && !loading && (
+                  <div className="text-center py-8 text-[#7D8590]">
+                    <p>You've reached the end! 🎉</p>
+                  </div>
+                )}
+              </>
+            )}
+          </div>
+
+          <SubmitArticle
+            isOpen={showSubmitModal}
+            onClose={() => setShowSubmitModal(false)}
+            onSuccess={handleSubmitSuccess}
+          />
+        </>
+      )}
+    </div>
+  );
 }
 
 export default App;

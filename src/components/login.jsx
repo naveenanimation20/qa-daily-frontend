@@ -1,15 +1,20 @@
 import { useState } from 'react';
-import { Github, Linkedin, Mail, Lock, User } from 'lucide-react';
-import ForgotPassword from './ForgotPassword'; // Add this line
+import { Github, Linkedin, Mail, Lock, User, AlertCircle, CheckCircle } from 'lucide-react';
+import ForgotPassword from './ForgotPassword';
 
 export default function Login({ onLogin }) {
-
-    const [showForgotPassword, setShowForgotPassword] = useState(false); // Add this state  
+  const [showForgotPassword, setShowForgotPassword] = useState(false);
   const BACKEND_URL = import.meta.env.VITE_API_URL || 'https://qa-daily-backend-production-95b9.up.railway.app';
   
   const [isSignup, setIsSignup] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState('');
+  const [successMessage, setSuccessMessage] = useState('');
+  
+  // NEW: Email verification states
+  const [requiresVerification, setRequiresVerification] = useState(false);
+  const [unverifiedEmail, setUnverifiedEmail] = useState('');
+  const [isResending, setIsResending] = useState(false);
   
   const [formData, setFormData] = useState({
     name: '',
@@ -23,6 +28,36 @@ export default function Login({ onLogin }) {
       [e.target.name]: e.target.value
     });
     setError('');
+    setSuccessMessage('');
+  };
+
+  // NEW: Resend verification email
+  const handleResendVerification = async () => {
+    setIsResending(true);
+    setError('');
+    setSuccessMessage('');
+
+    try {
+      const response = await fetch(`${BACKEND_URL}/api/auth/resend-verification`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({ email: unverifiedEmail })
+      });
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(data.error || 'Failed to resend verification email');
+      }
+
+      setSuccessMessage('✅ Verification email sent! Please check your inbox.');
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setIsResending(false);
+    }
   };
 
   const handleEmailAuth = async () => {
@@ -43,6 +78,8 @@ export default function Login({ onLogin }) {
 
     setIsLoading(true);
     setError('');
+    setSuccessMessage('');
+    setRequiresVerification(false);
 
     try {
       const endpoint = isSignup ? '/api/auth/register' : '/api/auth/login';
@@ -57,12 +94,33 @@ export default function Login({ onLogin }) {
       const data = await response.json();
 
       if (!response.ok) {
+        // Check if it's a verification error
+        if (data.requiresVerification) {
+          setRequiresVerification(true);
+          setUnverifiedEmail(data.email || formData.email);
+          setError('📧 Please verify your email address before logging in.');
+          setIsLoading(false);
+          return;
+        }
         throw new Error(data.error || 'Authentication failed');
       }
 
-      localStorage.setItem('token', data.token);
-      localStorage.setItem('user', JSON.stringify(data.user));
-      onLogin(data.user);
+      // Handle successful signup (requires verification)
+      if (isSignup && data.requiresVerification) {
+        setSuccessMessage('🎉 Account created! Please check your email to verify your account.');
+        setRequiresVerification(true);
+        setUnverifiedEmail(data.email || formData.email);
+        setFormData({ name: '', email: '', password: '' });
+        setIsLoading(false);
+        return;
+      }
+
+      // Handle successful login
+      if (data.token && data.user) {
+        localStorage.setItem('token', data.token);
+        localStorage.setItem('user', JSON.stringify(data.user));
+        onLogin(data.user);
+      }
     } catch (err) {
       setError(err.message);
     } finally {
@@ -73,12 +131,13 @@ export default function Login({ onLogin }) {
   const handleSocialLogin = (provider) => {
     setIsLoading(true);
     setError('');
+    setSuccessMessage('');
 
     const width = 600;
     const height = 700;
     const left = window.screenX + (window.outerWidth - width) / 2;
     const top = window.screenY + (window.outerHeight - height) / 2;
-    
+
     const popup = window.open(
       `${BACKEND_URL}/api/auth/${provider}`,
       'OAuth Login',
@@ -87,7 +146,6 @@ export default function Login({ onLogin }) {
 
     const handleMessage = (event) => {
       const { type, token, user } = event.data;
-      
       if (type === 'oauth_success' && token && user) {
         localStorage.setItem('token', token);
         localStorage.setItem('user', JSON.stringify(user));
@@ -134,10 +192,12 @@ export default function Login({ onLogin }) {
               onClick={() => {
                 setIsSignup(false);
                 setError('');
+                setSuccessMessage('');
+                setRequiresVerification(false);
               }}
               className={`flex-1 py-2 px-4 rounded-md font-semibold transition-all ${
-                !isSignup 
-                  ? 'bg-[#667eea] text-white' 
+                !isSignup
+                  ? 'bg-[#667eea] text-white'
                   : 'text-[#7D8590] hover:text-white'
               }`}
             >
@@ -147,10 +207,12 @@ export default function Login({ onLogin }) {
               onClick={() => {
                 setIsSignup(true);
                 setError('');
+                setSuccessMessage('');
+                setRequiresVerification(false);
               }}
               className={`flex-1 py-2 px-4 rounded-md font-semibold transition-all ${
-                isSignup 
-                  ? 'bg-[#667eea] text-white' 
+                isSignup
+                  ? 'bg-[#667eea] text-white'
                   : 'text-[#7D8590] hover:text-white'
               }`}
             >
@@ -162,9 +224,35 @@ export default function Login({ onLogin }) {
             {isSignup ? 'Create Account' : 'Welcome Back'}
           </h2>
 
+          {/* Success Message */}
+          {successMessage && (
+            <div className="mb-4 p-4 bg-green-500/10 border border-green-500/30 rounded-lg flex items-start gap-3">
+              <CheckCircle className="text-green-400 flex-shrink-0 mt-0.5" size={20} />
+              <p className="text-green-400 text-sm">{successMessage}</p>
+            </div>
+          )}
+
+          {/* Error Message */}
           {error && (
-            <div className="mb-4 p-3 bg-red-500/10 border border-red-500/30 rounded-lg text-red-400 text-sm">
-              {error}
+            <div className="mb-4 p-4 bg-red-500/10 border border-red-500/30 rounded-lg flex items-start gap-3">
+              <AlertCircle className="text-red-400 flex-shrink-0 mt-0.5" size={20} />
+              <p className="text-red-400 text-sm">{error}</p>
+            </div>
+          )}
+
+          {/* Resend Verification Button */}
+          {requiresVerification && (
+            <div className="mb-4 p-4 bg-yellow-500/10 border border-yellow-500/30 rounded-lg">
+              <p className="text-yellow-400 text-sm mb-3">
+                📧 Didn't receive the email? Check your spam folder or resend verification.
+              </p>
+              <button
+                onClick={handleResendVerification}
+                disabled={isResending}
+                className="w-full bg-[#667eea] hover:bg-[#5568d3] text-white font-semibold py-2 px-4 rounded-lg transition-all disabled:opacity-50 disabled:cursor-not-allowed"
+              >
+                {isResending ? 'Sending...' : '📨 Resend Verification Email'}
+              </button>
             </div>
           )}
 
@@ -227,16 +315,19 @@ export default function Login({ onLogin }) {
                 </p>
               )}
             </div>
-            
-            {/* Add this after password field: */}
-            <button
-             type="button"
-             onClick={() => setShowForgotPassword(true)}
-             className="text-[#667eea] hover:text-[#764ba2] text-sm transition-colors"
-            >
-             Forgot password?
-            </button>          
 
+            {/* Forgot Password Link */}
+            {!isSignup && (
+              <div className="flex justify-end">
+                <button
+                  type="button"
+                  onClick={() => setShowForgotPassword(true)}
+                  className="text-[#667eea] hover:text-[#764ba2] text-sm transition-colors"
+                >
+                  Forgot password?
+                </button>
+              </div>
+            )}
 
             <button
               onClick={handleEmailAuth}
@@ -282,7 +373,6 @@ export default function Login({ onLogin }) {
               <span>Google</span>
             </button>
 
-            {/* NEW: X (Twitter) Button */}
             <button
               onClick={() => handleSocialLogin('twitter')}
               disabled={isLoading}
@@ -312,7 +402,12 @@ export default function Login({ onLogin }) {
         {/* Quick Switch Link */}
         <div className="text-center mt-4">
           <button
-            onClick={() => setIsSignup(!isSignup)}
+            onClick={() => {
+              setIsSignup(!isSignup);
+              setError('');
+              setSuccessMessage('');
+              setRequiresVerification(false);
+            }}
             className="text-[#7D8590] hover:text-[#667eea] text-sm transition-colors"
           >
             {isSignup ? 'Already have an account? ' : "Don't have an account? "}
@@ -321,10 +416,10 @@ export default function Login({ onLogin }) {
             </span>
           </button>
         </div>
-        </div>
-          
-        {/* Add at the end before closing div: */}
-      <ForgotPassword 
+      </div>
+
+      {/* Forgot Password Modal */}
+      <ForgotPassword
         isOpen={showForgotPassword}
         onClose={() => setShowForgotPassword(false)}
       />

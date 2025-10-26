@@ -39,7 +39,7 @@ export default function Header({ user, onLogout, onSearch, onSubmitClick, onProf
         {/* Logo */}
         <div className="flex items-center gap-3 flex-shrink-0">
           <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-[#667eea] to-[#764ba2] flex items-center justify-center">
-            <span className="text-white font-bold text-lg">Q</span>
+            <span className="text-white font-bold text-lg">QD</span>
           </div>
           <h1 className="text-xl font-bold text-[#E1E7EF]">QA Daily</h1>
         </div>
