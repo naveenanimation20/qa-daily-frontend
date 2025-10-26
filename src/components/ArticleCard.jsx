@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { ExternalLink, X, ChevronUp, ChevronDown, MessageSquare, Copy, Check } from 'lucide-react';
 import CommentSection from './CommentSection';
+import BookmarkButton from './BookmarkButton'; // ← ADD THIS
 
 const API_BASE_URL = 'https://qa-daily-backend-production-95b9.up.railway.app/api';
 
@@ -474,12 +475,15 @@ function ArticleModal({ article, currentUser, isOpen, onClose, onArticleUpdate }
 }
 
 // ArticleCard component remains the same - just exports the updated modal
-export default function ArticleCard({ article, currentUser }) {
+export default function ArticleCard({ article, currentUser, onArticleUpdate, onBookmarkChange }) {
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [localArticle, setLocalArticle] = useState(article);
 
   const handleArticleUpdate = (updatedArticle) => {
     setLocalArticle(updatedArticle);
+    if (onArticleUpdate) {
+      onArticleUpdate(updatedArticle);
+    }
   };
 
   const formatDate = (date) => {
@@ -487,7 +491,7 @@ export default function ArticleCard({ article, currentUser }) {
     const now = new Date();
     const diffTime = Math.abs(now - published);
     const diffDays = Math.floor(diffTime / (1000 * 60 * 60 * 24));
-    
+
     if (diffDays === 0) return 'Today';
     if (diffDays === 1) return 'Yesterday';
     if (diffDays < 7) return `${diffDays}d ago`;
@@ -548,19 +552,27 @@ export default function ArticleCard({ article, currentUser }) {
           </p>
 
           <div className="flex items-center justify-between text-[#7D8590] text-xs mt-auto">
-            <span className="flex items-center gap-1">
-              <ChevronUp size={14} className="text-green-400" />
-              {localArticle.upvotes || 0}
-            </span>
-            <span className="flex items-center gap-1">
-              <ChevronDown size={14} className="text-red-400" />
-              {localArticle.downvotes || 0}
-            </span>
-            <span className="flex items-center gap-1">
-              <MessageSquare size={14} />
-              {localArticle.comment_count || 0}
-            </span>
-            <span>{formatDate(localArticle.published_at)}</span>
+            <div className="flex items-center gap-3">
+              <span className="flex items-center gap-1">
+                <ChevronUp size={14} className="text-green-400" />
+                {localArticle.upvotes || 0}
+              </span>
+              <span className="flex items-center gap-1">
+                <ChevronDown size={14} className="text-red-400" />
+                {localArticle.downvotes || 0}
+              </span>
+              <span className="flex items-center gap-1">
+                <MessageSquare size={14} />
+                {localArticle.comment_count || 0}
+              </span>
+            </div>
+            <div className="flex items-center gap-2">
+              <span>{formatDate(localArticle.published_at)}</span>
+              <BookmarkButton 
+                articleId={localArticle.id} 
+                onBookmarkChange={onBookmarkChange}
+              />
+            </div>
           </div>
         </div>
       </div>

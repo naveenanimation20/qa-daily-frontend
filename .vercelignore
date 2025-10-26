@@ -1,0 +1,7 @@
+node_modules
+.git
+.env.local
+copy-manifest.js
+manifest.json
+icons
+background.js

@@ -54,9 +54,13 @@ class ApiService {
       // Sort (newest, top, discussed)
       if (filters.sort) params.append('sort', filters.sort);
       
+      // ✅ Source filter - ADD THIS
       if (filters.source) params.append('source', filters.source);
       
       const url = `${API_BASE_URL}/api/articles/latest?${params.toString()}`;
+      
+      console.log('🔍 Fetching articles with filters:', filters);
+      console.log('🌐 API URL:', url);
       
       const response = await fetch(url);
       
@@ -189,14 +193,12 @@ class ApiService {
     }
   }
 
-  // ✅ FIXED: Now explicitly requests ALL replies with proper parameters
   async getCommentReplies(commentId) {
     try {
-      // Add comprehensive query parameters to ensure we get ALL replies
       const params = new URLSearchParams({
-        limit: 100,              // Explicitly request up to 100 replies
-        sort: 'oldest',          // Oldest first for chronological order
-        _t: Date.now()          // Cache busting timestamp
+        limit: 100,
+        sort: 'oldest',
+        _t: Date.now()
       });
       
       const url = `${API_BASE_URL}/api/votes-comments/comments/${commentId}/replies?${params}`;

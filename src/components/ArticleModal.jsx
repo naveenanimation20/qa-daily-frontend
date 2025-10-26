@@ -377,6 +377,13 @@ export default function ArticleModal({ article, currentUser, isOpen, onClose, on
                   </button>
                 </div>
               </div>
+
+              <div>
+              <h4 className="text-[#7D8590] text-xs uppercase tracking-wider font-semibold mb-4">
+                Quick Actions
+              </h4>
+              <BookmarkButton articleId={article.id} />
+            </div>
             </div>
           </div>
         </div>
