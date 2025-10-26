@@ -6,7 +6,7 @@ export default function SourcePanel({ onSourcesChange, selectedSources, isOpen, 
   const [sources, setSources] = useState([]);
   const [loading, setLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState('');
-  const [expandedCategories, setExpandedCategories] = useState(new Set(['best-practices', 'automation']));
+  const [expandedCategories, setExpandedCategories] = useState(new Set());
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
