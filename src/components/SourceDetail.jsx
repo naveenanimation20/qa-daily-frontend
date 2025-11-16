@@ -2,6 +2,8 @@ import React, { useState, useEffect } from 'react';
 import api from '../services/api';
 import Loading from './Loading';
 import ArticleCard from './ArticleCard';
+import Tooltip from './Tooltip';
+import { Check, X, UserPlus, UserMinus } from 'lucide-react';
 
 export default function SourceDetail({ sourceName, onBack, currentUser, onArticleUpdate }) {
   const [source, setSource] = useState(null);
@@ -9,6 +11,11 @@ export default function SourceDetail({ sourceName, onBack, currentUser, onArticl
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [activeTab, setActiveTab] = useState('recent');
+  
+  // 🆕 Follow/Block state
+  const [isFollowing, setIsFollowing] = useState(false);
+  const [isBlocked, setIsBlocked] = useState(false);
+  const [actionLoading, setActionLoading] = useState(false);
 
   useEffect(() => {
     fetchSourceDetails();
@@ -28,6 +35,17 @@ export default function SourceDetail({ sourceName, onBack, currentUser, onArticl
       
       setSource(currentSource);
       
+      // 🆕 Fetch follow/block status
+      if (currentUser && currentSource.id) {
+        try {
+          const status = await api.getSourceStatus(currentSource.id);
+          setIsFollowing(status.isFollowing || false);
+          setIsBlocked(status.isBlocked || false);
+        } catch (err) {
+          console.error('Error fetching source status:', err);
+        }
+      }
+      
       // Fetch articles from this source
       const articlesData = await api.getLatestArticles({
         source: sourceName,
@@ -41,6 +59,86 @@ export default function SourceDetail({ sourceName, onBack, currentUser, onArticl
       console.error('Error fetching source details:', err);
     } finally {
       setLoading(false);
+    }
+  };
+
+  // 🆕 Handle Follow button
+  const handleFollowToggle = async () => {
+    if (!currentUser) {
+      alert('Please log in to follow sources');
+      return;
+    }
+
+    if (!source?.id) return;
+
+    setActionLoading(true);
+    const previousState = isFollowing;
+
+    try {
+      if (isFollowing) {
+        await api.unfollowSource(source.id);
+        setIsFollowing(false);
+      } else {
+        await api.followSource(source.id);
+        setIsFollowing(true);
+        
+        // If following, automatically unblock
+        if (isBlocked) {
+          await api.unblockSource(source.id);
+          setIsBlocked(false);
+        }
+      }
+    } catch (error) {
+      console.error('Error toggling follow:', error);
+      setIsFollowing(previousState);
+      alert('Failed to update. Please try again.');
+    } finally {
+      setActionLoading(false);
+    }
+  };
+
+  // 🆕 Handle Block button
+  const handleBlockToggle = async () => {
+    if (!currentUser) {
+      alert('Please log in to block sources');
+      return;
+    }
+
+    if (!source?.id) return;
+
+    // Confirm blocking action
+    if (!isBlocked) {
+      const confirmed = confirm(
+        `Are you sure you want to block ${source.name}? You won't see articles from this source.`
+      );
+      if (!confirmed) return;
+    }
+
+    setActionLoading(true);
+    const previousBlockedState = isBlocked;
+    const previousFollowingState = isFollowing;
+
+    try {
+      if (isBlocked) {
+        await api.unblockSource(source.id);
+        setIsBlocked(false);
+      } else {
+        await api.blockSource(source.id);
+        setIsBlocked(true);
+        
+        // If blocking, automatically unfollow
+        if (isFollowing) {
+          await api.unfollowSource(source.id);
+          setIsFollowing(false);
+        }
+      }
+    } catch (error) {
+      console.error('Error toggling block:', error);
+      setIsBlocked(previousBlockedState);
+      setIsFollowing(previousFollowingState);
+      alert('Failed to update. Please try again.');
+    } finally {
+      setActionLoading(false);
     }
   };
 
@@ -117,14 +215,65 @@ export default function SourceDetail({ sourceName, onBack, currentUser, onArticl
                 <p className="text-sm text-[#7D8590]">{source.description || 'Quality QA & testing content'}</p>
               </div>
               
-              {/* Follow/Block Buttons */}
+              {/* 🆕 Follow/Block Buttons with Tooltips */}
               <div className="flex items-center gap-2">
-                <button className="px-4 py-2 bg-[#667eea] text-white rounded-lg hover:bg-[#5568d3] transition-colors text-sm font-medium">
-                  Follow
-                </button>
-                <button className="px-4 py-2 bg-[#1C2128] border border-[#30363D] text-[#E1E7EF] rounded-lg hover:bg-[#21262D] transition-colors text-sm font-medium">
-                  Block
-                </button>
+                <Tooltip content={isFollowing ? 'Unfollow this source' : 'Get updates from this source'}>
+                  <button
+                    onClick={handleFollowToggle}
+                    disabled={actionLoading || !currentUser}
+                    className={`
+                      flex items-center gap-2 px-4 py-2 rounded-lg transition-all text-sm font-medium
+                      ${isFollowing
+                        ? 'bg-[#667eea] text-white hover:bg-[#5568d3]'
+                        : 'bg-[#1C2128] border border-[#30363D] text-[#E1E7EF] hover:bg-[#21262D] hover:border-[#667eea]'
+                      }
+                      ${actionLoading || !currentUser ? 'opacity-50 cursor-not-allowed' : ''}
+                    `}
+                  >
+                    {actionLoading ? (
+                      <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin"></div>
+                    ) : isFollowing ? (
+                      <>
+                        <Check size={16} />
+                        <span>Following</span>
+                      </>
+                    ) : (
+                      <>
+                        <UserPlus size={16} />
+                        <span>Follow</span>
+                      </>
+                    )}
+                  </button>
+                </Tooltip>
+
+                <Tooltip content={isBlocked ? 'Unblock this source' : 'Hide articles from this source'}>
+                  <button
+                    onClick={handleBlockToggle}
+                    disabled={actionLoading || !currentUser}
+                    className={`
+                      flex items-center gap-2 px-4 py-2 rounded-lg transition-all text-sm font-medium
+                      ${isBlocked
+                        ? 'bg-red-500/20 text-red-400 border border-red-500/50 hover:bg-red-500/30'
+                        : 'bg-[#1C2128] border border-[#30363D] text-[#E1E7EF] hover:bg-[#21262D] hover:border-[#667eea]'
+                      }
+                      ${actionLoading || !currentUser ? 'opacity-50 cursor-not-allowed' : ''}
+                    `}
+                  >
+                    {actionLoading ? (
+                      <div className="w-4 h-4 border-2 border-current border-t-transparent rounded-full animate-spin"></div>
+                    ) : isBlocked ? (
+                      <>
+                        <Check size={16} />
+                        <span>Blocked</span>
+                      </>
+                    ) : (
+                      <>
+                        <UserMinus size={16} />
+                        <span>Block</span>
+                      </>
+                    )}
+                  </button>
+                </Tooltip>
               </div>
             </div>
           </div>
@@ -149,6 +298,18 @@ export default function SourceDetail({ sourceName, onBack, currentUser, onArticl
             {source.category && (
               <div className="px-3 py-1.5 bg-[#1C2128] border border-[#30363D] rounded-lg text-sm">
                 <span className="text-[#667eea]">{source.category}</span>
+              </div>
+            )}
+
+            {isFollowing && (
+              <div className="px-3 py-1.5 bg-[#667eea]/10 border border-[#667eea]/30 rounded-lg text-sm">
+                <span className="text-[#667eea] font-medium">✓ Following</span>
+              </div>
+            )}
+
+            {isBlocked && (
+              <div className="px-3 py-1.5 bg-red-500/10 border border-red-500/30 rounded-lg text-sm">
+                <span className="text-red-400 font-medium">🚫 Blocked</span>
               </div>
             )}
           </div>
@@ -233,17 +394,18 @@ export default function SourceDetail({ sourceName, onBack, currentUser, onArticl
                 { id: 'top', label: 'Top' },
                 { id: 'discussed', label: 'Discussed' }
               ].map((tab) => (
-                <button
-                  key={tab.id}
-                  onClick={() => setActiveTab(tab.id)}
-                  className={`px-4 py-2 rounded-lg text-sm font-medium transition-all ${
-                    activeTab === tab.id
-                      ? 'bg-[#667eea] text-white'
-                      : 'bg-[#1C2128] text-[#7D8590] hover:bg-[#21262D]'
-                  }`}
-                >
-                  {tab.label}
-                </button>
+                <Tooltip key={tab.id} content={`Sort by ${tab.label.toLowerCase()}`}>
+                  <button
+                    onClick={() => setActiveTab(tab.id)}
+                    className={`px-4 py-2 rounded-lg text-sm font-medium transition-all ${
+                      activeTab === tab.id
+                        ? 'bg-[#667eea] text-white'
+                        : 'bg-[#1C2128] text-[#7D8590] hover:bg-[#21262D]'
+                    }`}
+                  >
+                    {tab.label}
+                  </button>
+                </Tooltip>
               ))}
             </div>
           </div>
@@ -251,7 +413,7 @@ export default function SourceDetail({ sourceName, onBack, currentUser, onArticl
           {/* Articles Grid */}
           {sortedArticles.length === 0 ? (
             <div className="text-center py-20">
-              <div className="text-6xl mb-4">📭</div>
+              <div className="text-6xl mb-4">🔭</div>
               <h3 className="text-xl font-semibold text-[#E1E7EF] mb-2">
                 No articles yet
               </h3>

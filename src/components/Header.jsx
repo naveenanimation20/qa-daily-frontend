@@ -4,16 +4,24 @@ export default function Header({ user, onLogout, onSearch, onSubmitClick, onProf
   const [showMenu, setShowMenu] = useState(false);
   const [searchValue, setSearchValue] = useState('');
 
-  // Debounce search
-  useEffect(() => {
-    const timer = setTimeout(() => {
-      if (onSearch) {
-        onSearch(searchValue);
-      }
-    }, 500);
+ // ✅ FIXED: Track if component just mounted
+const [isInitialMount, setIsInitialMount] = useState(true);
 
-    return () => clearTimeout(timer);
-  }, [searchValue, onSearch]);
+useEffect(() => {
+  // Skip the initial mount
+  if (isInitialMount) {
+    setIsInitialMount(false);
+    return;
+  }
+  
+  const timer = setTimeout(() => {
+    if (onSearch) {
+      onSearch(searchValue);
+    }
+  }, 500);
+
+  return () => clearTimeout(timer);
+}, [searchValue, onSearch, isInitialMount]);
 
   // Get user initials for avatar
   const getInitials = (name) => {

@@ -1,13 +1,63 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback, memo, useRef } from 'react';
 import { Search, X, ChevronDown, ChevronRight, Check } from 'lucide-react';
 import api from '../services/api';
 
-export default function SourcePanel({ onSourcesChange, selectedSources, isOpen, onToggle }) {
+// ✅ BULLETPROOF: Custom comparison with detailed logging
+const arePropsEqual = (prevProps, nextProps) => {
+  // Log every comparison for debugging
+  console.log('🔍 SourcePanel: Checking if should re-render...');
+  
+  // Check isOpen
+  if (prevProps.isOpen !== nextProps.isOpen) {
+    console.log('❌ Re-render: isOpen changed', prevProps.isOpen, '→', nextProps.isOpen);
+    return false;
+  }
+  
+  // Check onToggle reference
+  if (prevProps.onToggle !== nextProps.onToggle) {
+    console.log('❌ Re-render: onToggle function changed');
+    return false;
+  }
+  
+  // Check onSourcesChange reference
+  if (prevProps.onSourcesChange !== nextProps.onSourcesChange) {
+    console.log('❌ Re-render: onSourcesChange function changed');
+    return false;
+  }
+  
+  // ✅ Deep compare selectedSources arrays
+  const prevIds = (prevProps.selectedSources || []).map(id => String(id)).sort().join(',');
+  const nextIds = (nextProps.selectedSources || []).map(id => String(id)).sort().join(',');
+  
+  if (prevIds !== nextIds) {
+    console.log('❌ Re-render: selectedSources changed');
+    console.log('  Previous:', prevIds || '(empty)');
+    console.log('  Next:', nextIds || '(empty)');
+    return false;
+  }
+  
+  // All checks passed - skip re-render!
+  console.log('✅ SourcePanel: Props identical, SKIPPING re-render');
+  return true;
+};
+
+const SourcePanel = ({ onSourcesChange, selectedSources, isOpen, onToggle }) => {
   const [sources, setSources] = useState([]);
   const [loading, setLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState('');
+  
+  // ✅ CRITICAL: This state MUST persist
   const [expandedCategories, setExpandedCategories] = useState(new Set());
+  
   const [saving, setSaving] = useState(false);
+  
+  // Log when component actually renders
+  const renderCount = useRef(0);
+  renderCount.current++;
+  
+  useEffect(() => {
+    console.log(`🎨 SourcePanel RENDER #${renderCount.current} - Expanded:`, Array.from(expandedCategories));
+  });
 
   useEffect(() => {
     fetchSources();
@@ -17,16 +67,11 @@ export default function SourcePanel({ onSourcesChange, selectedSources, isOpen, 
     try {
       setLoading(true);
       const data = await api.getAllSources();
-      
-      // ✅ FIX: Ensure all source IDs are converted to strings for consistency
       const sourcesWithStringIds = (data.sources || []).map(source => ({
         ...source,
-        id: String(source.id) // Convert to string
+        id: String(source.id)
       }));
-      
       console.log('📥 Loaded sources:', sourcesWithStringIds.length, 'sources');
-      console.log('🔤 All IDs are strings:', sourcesWithStringIds.slice(0, 3).map(s => ({ id: s.id, type: typeof s.id })));
-      
       setSources(sourcesWithStringIds);
     } catch (error) {
       console.error('❌ Error fetching sources:', error);
@@ -47,16 +92,17 @@ export default function SourcePanel({ onSourcesChange, selectedSources, isOpen, 
 
   // Category metadata
   const categoryMeta = {
-    'automation': { icon: '🤖', label: 'Automation' },
-    'best-practices': { icon: '💡', label: 'Best Practices' },
-    'performance': { icon: '⚡', label: 'Performance' },
-    'api-testing': { icon: '🔌', label: 'API Testing' },
-    'mobile': { icon: '📱', label: 'Mobile' },
-    'security': { icon: '🔒', label: 'Security' },
-    'community': { icon: '👥', label: 'Community' },
-    'engineering': { icon: '⚙️', label: 'Engineering' },
-    'testing': { icon: '🧪', label: 'Testing' },
-    'other': { icon: '📚', label: 'Other' }
+    'automation': { icon: '🤖', label: 'Automation', order: 1 },
+    'best-practices': { icon: '💡', label: 'Best Practices', order: 2 },
+    'performance': { icon: '⚡', label: 'Performance', order: 3 },
+    'api-testing': { icon: '🔌', label: 'API Testing', order: 4 },
+    'mobile': { icon: '📱', label: 'Mobile', order: 5 },
+    'security': { icon: '🔒', label: 'Security', order: 6 },
+    'devops': { icon: '🚀', label: 'DevOps', order: 7 },
+    'community': { icon: '👥', label: 'Community', order: 8 },
+    'engineering': { icon: '⚙️', label: 'Engineering', order: 9 },
+    'testing': { icon: '🧪', label: 'Testing', order: 10 },
+    'other': { icon: '📚', label: 'Other', order: 99 }
   };
 
   // Filter sources by search
@@ -70,83 +116,116 @@ export default function SourcePanel({ onSourcesChange, selectedSources, isOpen, 
     return acc;
   }, {});
 
-  const toggleCategory = (category) => {
-    const newExpanded = new Set(expandedCategories);
-    if (newExpanded.has(category)) {
-      newExpanded.delete(category);
-    } else {
-      newExpanded.add(category);
-    }
-    setExpandedCategories(newExpanded);
-  };
+  // Sort categories by order
+  const sortedCategories = Object.entries(filteredSources).sort((a, b) => {
+    const orderA = categoryMeta[a[0]]?.order || 999;
+    const orderB = categoryMeta[b[0]]?.order || 999;
+    return orderA - orderB;
+  });
 
-  const toggleSource = async (sourceId) => {
-    // ✅ FIX: Ensure consistent string comparison
+  // ✅ Toggle category - use functional update
+  const toggleCategory = useCallback((category) => {
+    console.log('👆 User clicked category:', category);
+    setExpandedCategories(prev => {
+      const newSet = new Set(prev);
+      const wasExpanded = newSet.has(category);
+      
+      if (wasExpanded) {
+        newSet.delete(category);
+        console.log('  ➖ Collapsed:', category);
+      } else {
+        newSet.add(category);
+        console.log('  ➕ Expanded:', category);
+      }
+      
+      console.log('  📋 All expanded:', Array.from(newSet));
+      return newSet;
+    });
+  }, []);
+
+  // ✅ Toggle source checkbox
+  const toggleSource = useCallback(async (sourceId) => {
     const stringId = String(sourceId);
-    const stringSelectedSources = selectedSources.map(id => String(id));
-    
+    const stringSelectedSources = (selectedSources || []).map(id => String(id));
+
+    const wasSelected = stringSelectedSources.includes(stringId);
     let newSelected;
     
-    if (stringSelectedSources.includes(stringId)) {
-      // Remove this source
+    if (wasSelected) {
       newSelected = stringSelectedSources.filter(id => id !== stringId);
-      console.log('➖ Removed source:', stringId);
+      console.log('☑️ Unchecked source:', stringId);
     } else {
-      // Add this source
       newSelected = [...stringSelectedSources, stringId];
-      console.log('➕ Added source:', stringId);
+      console.log('✅ Checked source:', stringId);
     }
 
-    console.log('🔄 New selection:', newSelected.length, 'sources');
-
+    console.log('📊 Selection:', newSelected.length, 'sources');
+    console.log('🔒 Expanded categories before callback:', Array.from(expandedCategories));
+    
+    // Call parent callback
     onSourcesChange(newSelected);
     
-    // Auto-save to backend
-    await savePreferences(newSelected);
-  };
-
-  const selectAll = async () => {
-    // ✅ FIX: Get all source IDs as strings
-    const allSourceIds = sources.map(s => String(s.id));
-    console.log('✅ Select all:', allSourceIds.length, 'sources');
-    onSourcesChange(allSourceIds);
-    await savePreferences(allSourceIds, 'all');
-  };
-
-  const deselectAll = async () => {
-    console.log('❌ Deselect all');
-    onSourcesChange([]);
-    await savePreferences([], 'custom');
-  };
-
-  const savePreferences = async (sourceIds, mode = 'custom') => {
+    console.log('🔒 Expanded categories after callback:', Array.from(expandedCategories));
+    
+    // Save in background
     try {
       setSaving(true);
-      
-      // ✅ FIX: Ensure all IDs are strings before sending
-      const stringSourceIds = sourceIds.map(id => String(id));
-      
-      console.log('💾 Saving preferences:', {
-        sourceIds: stringSourceIds.slice(0, 5),
-        mode,
-        count: stringSourceIds.length
-      });
-      
       await api.updateSourcePreferences({
-        selectedSources: stringSourceIds,
-        sourceFilterMode: mode
+        selectedSources: newSelected,
+        sourceFilterMode: 'custom'
       });
-      
-      console.log('✅ Preferences saved successfully');
+      console.log('💾 Saved preferences');
     } catch (error) {
-      console.error('❌ Error saving preferences:', error);
+      console.error('❌ Save error:', error);
     } finally {
       setSaving(false);
     }
-  };
+  }, [selectedSources, expandedCategories, onSourcesChange]);
 
-  // ✅ FIX: Convert both to strings for consistent comparison
-  const selectedCount = selectedSources.map(id => String(id)).length;
+  const selectAll = useCallback(async () => {
+    const allSourceIds = sources.map(s => String(s.id));
+    console.log('✅ Select all:', allSourceIds.length);
+    onSourcesChange(allSourceIds);
+    
+    try {
+      setSaving(true);
+      await api.updateSourcePreferences({
+        selectedSources: allSourceIds,
+        sourceFilterMode: 'all'
+      });
+    } catch (error) {
+      console.error('❌ Error:', error);
+    } finally {
+      setSaving(false);
+    }
+  }, [sources, onSourcesChange]);
+
+  const deselectAll = useCallback(async () => {
+    console.log('❌ Clear all');
+    onSourcesChange([]);
+    
+    try {
+      setSaving(true);
+      await api.updateSourcePreferences({
+        selectedSources: [],
+        sourceFilterMode: 'custom'
+      });
+    } catch (error) {
+      console.error('❌ Error:', error);
+    } finally {
+      setSaving(false);
+    }
+  }, [onSourcesChange]);
+
+  // Calculate selected count per category
+  const getSelectedCountInCategory = useCallback((categorySources) => {
+    const stringSelectedSources = (selectedSources || []).map(id => String(id));
+    return categorySources.filter(source => 
+      stringSelectedSources.includes(String(source.id))
+    ).length;
+  }, [selectedSources]);
+
+  const selectedCount = (selectedSources || []).length;
   const totalCount = sources.length;
 
   if (!isOpen) {
@@ -193,7 +272,6 @@ export default function SourcePanel({ onSourcesChange, selectedSources, isOpen, 
             <span className="text-xs text-[#667eea]">Saving...</span>
           )}
         </div>
-        
         <div className="flex gap-2">
           <button
             onClick={selectAll}
@@ -220,67 +298,72 @@ export default function SourcePanel({ onSourcesChange, selectedSources, isOpen, 
           </div>
         ) : (
           <div className="p-2">
-            {Object.entries(filteredSources).map(([category, categorySources]) => (
-              <div key={category} className="mb-1">
-                {/* Category Header */}
-                <button
-                  onClick={() => toggleCategory(category)}
-                  className="w-full flex items-center justify-between px-3 py-2 hover:bg-[#21262D] rounded-lg transition-colors group"
-                >
-                  <div className="flex items-center gap-2">
-                    {expandedCategories.has(category) ? (
-                      <ChevronDown size={16} className="text-[#7D8590]" />
-                    ) : (
-                      <ChevronRight size={16} className="text-[#7D8590]" />
-                    )}
-                    <span className="text-sm">
-                      {categoryMeta[category]?.icon || '📁'}
+            {sortedCategories.map(([category, categorySources]) => {
+              const selectedInCategory = getSelectedCountInCategory(categorySources);
+              const totalInCategory = categorySources.length;
+              const isExpanded = expandedCategories.has(category);
+              
+              return (
+                <div key={category} className="mb-1">
+                  {/* Category Header */}
+                  <button
+                    onClick={() => toggleCategory(category)}
+                    className="w-full flex items-center justify-between px-3 py-2 hover:bg-[#21262D] rounded-lg transition-colors group"
+                  >
+                    <div className="flex items-center gap-2">
+                      {isExpanded ? (
+                        <ChevronDown size={16} className="text-[#7D8590]" />
+                      ) : (
+                        <ChevronRight size={16} className="text-[#7D8590]" />
+                      )}
+                      <span className="text-sm">
+                        {categoryMeta[category]?.icon || '📁'}
+                      </span>
+                      <span className="text-sm font-semibold text-[#E1E7EF]">
+                        {categoryMeta[category]?.label || category}
+                      </span>
+                    </div>
+                    <span className="text-xs text-[#7D8590]">
+                      {selectedInCategory}/{totalInCategory}
                     </span>
-                    <span className="text-sm font-semibold text-[#E1E7EF]">
-                      {categoryMeta[category]?.label || category}
-                    </span>
-                  </div>
-                  <span className="text-xs text-[#7D8590]">
-                    {categorySources.length}
-                  </span>
-                </button>
+                  </button>
 
-                {/* Sources in Category */}
-                {expandedCategories.has(category) && (
-                  <div className="ml-6 mt-1 space-y-1">
-                    {categorySources.map((source) => {
-                      // ✅ FIX: Ensure consistent string comparison
-                      const sourceStringId = String(source.id);
-                      const stringSelectedSources = selectedSources.map(id => String(id));
-                      const isSelected = stringSelectedSources.includes(sourceStringId);
-                      
-                      return (
-                        <button
-                          key={source.id}
-                          onClick={() => toggleSource(source.id)}
-                          className="w-full flex items-center gap-2 px-3 py-2 hover:bg-[#21262D] rounded-lg transition-colors group text-left"
-                        >
-                          <div className={`
-                            w-4 h-4 rounded border-2 flex items-center justify-center flex-shrink-0
-                            ${isSelected
-                              ? 'bg-[#667eea] border-[#667eea]'
-                              : 'border-[#30363D] group-hover:border-[#667eea]'
-                            }
-                          `}>
-                            {isSelected && (
-                              <Check size={12} className="text-white" />
-                            )}
-                          </div>
-                          <span className="text-sm text-[#E1E7EF] truncate">
-                            {source.name}
-                          </span>
-                        </button>
-                      );
-                    })}
-                  </div>
-                )}
-              </div>
-            ))}
+                  {/* Sources in Category */}
+                  {isExpanded && (
+                    <div className="ml-6 mt-1 space-y-1">
+                      {categorySources.map((source) => {
+                        const sourceStringId = String(source.id);
+                        const stringSelectedSources = (selectedSources || []).map(id => String(id));
+                        const isSelected = stringSelectedSources.includes(sourceStringId);
+
+                        return (
+                          <button
+                            key={source.id}
+                            onClick={() => toggleSource(source.id)}
+                            className="w-full flex items-center gap-2 px-3 py-2 hover:bg-[#21262D] rounded-lg transition-colors group text-left"
+                          >
+                            <div className={`
+                              w-4 h-4 rounded border-2 flex items-center justify-center flex-shrink-0
+                              ${isSelected
+                                ? 'bg-[#667eea] border-[#667eea]'
+                                : 'border-[#30363D] group-hover:border-[#667eea]'
+                              }
+                            `}>
+                              {isSelected && (
+                                <Check size={12} className="text-white" />
+                              )}
+                            </div>
+                            <span className="text-sm text-[#E1E7EF] truncate">
+                              {source.name}
+                            </span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+              );
+            })}
           </div>
         )}
       </div>
@@ -288,9 +371,11 @@ export default function SourcePanel({ onSourcesChange, selectedSources, isOpen, 
       {/* Footer */}
       <div className="p-4 border-t border-[#30363D] flex-shrink-0">
         <p className="text-xs text-[#7D8590] text-center">
-          Changes save automatically
+          Designed By Naveen Automation Labs
         </p>
       </div>
     </div>
   );
-}
+};
+
+export default memo(SourcePanel, arePropsEqual);

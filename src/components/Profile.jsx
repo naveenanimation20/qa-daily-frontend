@@ -40,9 +40,8 @@ export default function Profile({ onBack }) {
   const [activities, setActivities] = useState([]);
 
   // Delete account state
+  const [deleting, setDeleting] = useState(false);
   const [deleteConfirmation, setDeleteConfirmation] = useState('');
-  const [deletePassword, setDeletePassword] = useState('');
-  const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
 
   const BACKEND_URL = import.meta.env.VITE_API_URL || 'https://qa-daily-backend-production-95b9.up.railway.app';
   const token = localStorage.getItem('token');
@@ -238,49 +237,46 @@ export default function Profile({ onBack }) {
     }
   };
 
-  const handleDeleteAccount = async () => {
-    if (deleteConfirmation !== 'DELETE') {
-      setError('Please type DELETE to confirm');
-      return;
+const handleDeleteAccount = async () => {
+  if (deleteConfirmation !== 'DELETE') {
+    return;
+  }
+
+  if (!window.confirm('Are you absolutely sure? This action cannot be undone.')) {
+    return;
+  }
+
+  try {
+    setDeleting(true);
+    
+    const response = await fetch(`${BACKEND_URL}/api/user/account`, {  // ✅ Changed to /account
+      method: 'DELETE',
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': `Bearer ${token}`
+      },
+      body: JSON.stringify({
+        confirmation: deleteConfirmation  // ✅ Send confirmation
+      })
+    });
+
+    if (!response.ok) {
+      const error = await response.json();
+      throw new Error(error.error || 'Failed to delete account');
     }
 
-    if (!deletePassword) {
-      setError('Password is required to delete your account');
-      return;
-    }
-
-    if (!window.confirm('Are you absolutely sure? This cannot be undone!')) {
-      return;
-    }
-
-    setSaving(true);
-
-    try {
-      const response = await fetch(`${BACKEND_URL}/api/user/delete-account`, {
-        method: 'DELETE',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${token}`
-        },
-        body: JSON.stringify({
-          password: deletePassword
-        })
-      });
-
-      const data = await response.json();
-      if (response.ok) {
-        // Clear localStorage and redirect to login
-        localStorage.clear();
-        window.location.reload();
-      } else {
-        setError(data.error || 'Failed to delete account');
-        setSaving(false);
-      }
-    } catch (err) {
-      setError('Failed to connect to server');
-      setSaving(false);
-    }
-  };
+    localStorage.removeItem('token');
+    localStorage.removeItem('user');
+    
+    alert('Account deleted successfully');
+    window.location.href = '/';
+  } catch (error) {
+    console.error('Delete account error:', error);
+    alert(error.message || 'Failed to delete account');
+  } finally {
+    setDeleting(false);
+  }
+};
 
   // Handle profile picture update callback
   const handleProfilePictureUpdate = (updatedUser) => {
@@ -583,66 +579,84 @@ export default function Profile({ onBack }) {
                 )}
 
                 {/* Security Tab */}
-                {activeTab === 'security' && (
-                  <form onSubmit={handlePasswordChange} className="space-y-6">
-                    <p className="text-[#7D8590] text-sm mb-4">
-                      Update your password to keep your account secure
-                    </p>
+                    {activeTab === 'security' && (
+                      <div className="space-y-6">
+                        <h2 className="text-xl font-bold text-[#E1E7EF] mb-6">Change Password</h2>
 
-                    {!user?.google_id && (
-                      <div>
-                        <label className="block text-[#E1E7EF] text-sm font-medium mb-2">
-                          Current Password
-                        </label>
-                        <input
-                          type="password"
-                          value={passwordForm.currentPassword}
-                          onChange={(e) => setPasswordForm({ ...passwordForm, currentPassword: e.target.value })}
-                          required
-                          className="w-full px-4 py-3 bg-[#0E1217] border border-[#30363D] rounded-lg text-[#E1E7EF] placeholder-[#7D8590] focus:outline-none focus:border-[#667eea]"
-                        />
+                        {user?.oauth_provider === 'google' || user?.google_id ? (
+                          <div className="bg-blue-500/10 border border-blue-500/30 rounded-lg p-6">
+                            <div className="flex items-start gap-3">
+                              <svg className="w-6 h-6 text-blue-400 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                              </svg>
+                              <div>
+                                <h3 className="text-lg font-semibold text-blue-400 mb-1">OAuth Account</h3>
+                                <p className="text-[#7D8590]">
+                                  You're signed in with Google. Password management is handled by your Google account.
+                                </p>
+                              </div>
+                            </div>
+                          </div>
+                        ) : (
+                          <form onSubmit={handlePasswordChange} className="space-y-6">
+                            <p className="text-[#7D8590] text-sm mb-4">
+                              Update your password to keep your account secure
+                            </p>
+
+                            <div>
+                              <label className="block text-[#E1E7EF] text-sm font-medium mb-2">
+                                Current Password
+                              </label>
+                              <input
+                                type="password"
+                                value={passwordForm.currentPassword}
+                                onChange={(e) => setPasswordForm({ ...passwordForm, currentPassword: e.target.value })}
+                                required
+                                className="w-full px-4 py-3 bg-[#0E1217] border border-[#30363D] rounded-lg text-[#E1E7EF] placeholder-[#7D8590] focus:outline-none focus:border-[#667eea]"
+                              />
+                            </div>
+
+                            <div>
+                              <label className="block text-[#E1E7EF] text-sm font-medium mb-2">
+                                New Password
+                              </label>
+                              <input
+                                type="password"
+                                value={passwordForm.newPassword}
+                                onChange={(e) => setPasswordForm({ ...passwordForm, newPassword: e.target.value })}
+                                minLength="6"
+                                required
+                                className="w-full px-4 py-3 bg-[#0E1217] border border-[#30363D] rounded-lg text-[#E1E7EF] placeholder-[#7D8590] focus:outline-none focus:border-[#667eea]"
+                              />
+                              <p className="text-[#7D8590] text-xs mt-1">At least 6 characters</p>
+                            </div>
+
+                            <div>
+                              <label className="block text-[#E1E7EF] text-sm font-medium mb-2">
+                                Confirm New Password
+                              </label>
+                              <input
+                                type="password"
+                                value={passwordForm.confirmPassword}
+                                onChange={(e) => setPasswordForm({ ...passwordForm, confirmPassword: e.target.value })}
+                                minLength="6"
+                                required
+                                className="w-full px-4 py-3 bg-[#0E1217] border border-[#30363D] rounded-lg text-[#E1E7EF] placeholder-[#7D8590] focus:outline-none focus:border-[#667eea]"
+                              />
+                            </div>
+
+                            <button
+                              type="submit"
+                              disabled={saving}
+                              className="w-full py-3 px-6 bg-gradient-to-r from-[#667eea] to-[#764ba2] hover:from-[#5568d3] hover:to-[#6a4291] text-white font-semibold rounded-xl transition-all disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
+                            >
+                              <Lock size={20} />
+                              {saving ? 'Changing...' : 'Change Password'}
+                            </button>
+                          </form>
+                        )}
                       </div>
                     )}
-
-                    <div>
-                      <label className="block text-[#E1E7EF] text-sm font-medium mb-2">
-                        New Password
-                      </label>
-                      <input
-                        type="password"
-                        value={passwordForm.newPassword}
-                        onChange={(e) => setPasswordForm({ ...passwordForm, newPassword: e.target.value })}
-                        minLength="6"
-                        required
-                        className="w-full px-4 py-3 bg-[#0E1217] border border-[#30363D] rounded-lg text-[#E1E7EF] placeholder-[#7D8590] focus:outline-none focus:border-[#667eea]"
-                      />
-                      <p className="text-[#7D8590] text-xs mt-1">At least 6 characters</p>
-                    </div>
-
-                    <div>
-                      <label className="block text-[#E1E7EF] text-sm font-medium mb-2">
-                        Confirm New Password
-                      </label>
-                      <input
-                        type="password"
-                        value={passwordForm.confirmPassword}
-                        onChange={(e) => setPasswordForm({ ...passwordForm, confirmPassword: e.target.value })}
-                        minLength="6"
-                        required
-                        className="w-full px-4 py-3 bg-[#0E1217] border border-[#30363D] rounded-lg text-[#E1E7EF] placeholder-[#7D8590] focus:outline-none focus:border-[#667eea]"
-                      />
-                    </div>
-
-                    <button
-                      type="submit"
-                      disabled={saving}
-                      className="w-full py-3 px-6 bg-gradient-to-r from-[#667eea] to-[#764ba2] hover:from-[#5568d3] hover:to-[#6a4291] text-white font-semibold rounded-xl transition-all disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
-                    >
-                      <Lock size={20} />
-                      {saving ? 'Changing...' : 'Change Password'}
-                    </button>
-                  </form>
-                )}
 
                 {/* Activity Tab */}
                 {activeTab === 'activity' && (
@@ -752,63 +766,36 @@ export default function Profile({ onBack }) {
                         Once you delete your account, there is no going back. Please be certain.
                       </p>
 
-                      {!showDeleteConfirm ? (
-                        <button
-                          onClick={() => setShowDeleteConfirm(true)}
-                          className="px-6 py-3 bg-red-600 hover:bg-red-700 text-white font-semibold rounded-lg transition-colors flex items-center gap-2"
-                        >
-                          <Trash2 size={18} />
-                          Delete Account
-                        </button>
-                      ) : (
-                        <div className="space-y-4">
-                          <div>
-                            <label className="block text-[#E1E7EF] text-sm font-medium mb-2">
-                              Type DELETE to confirm
-                            </label>
-                            <input
-                              type="text"
-                              value={deleteConfirmation}
-                              onChange={(e) => setDeleteConfirmation(e.target.value)}
-                              placeholder="Type DELETE"
-                              className="w-full px-4 py-3 bg-[#0E1217] border border-[#30363D] rounded-lg text-[#E1E7EF] placeholder-[#7D8590] focus:outline-none focus:border-red-500"
-                            />
-                          </div>
-
-                          <div>
-                            <label className="block text-[#E1E7EF] text-sm font-medium mb-2">
-                              Enter your password to confirm
-                            </label>
-                            <input
-                              type="password"
-                              value={deletePassword}
-                              onChange={(e) => setDeletePassword(e.target.value)}
-                              placeholder="Your password"
-                              className="w-full px-4 py-3 bg-[#0E1217] border border-[#30363D] rounded-lg text-[#E1E7EF] placeholder-[#7D8590] focus:outline-none focus:border-red-500"
-                            />
-                          </div>
-
-                          <div className="flex gap-3">
-                            <button
-                              onClick={() => {
-                                setShowDeleteConfirm(false);
-                                setDeleteConfirmation('');
-                                setDeletePassword('');
-                              }}
-                              className="flex-1 px-4 py-3 bg-[#21262D] hover:bg-[#30363D] text-[#E1E7EF] font-medium rounded-lg transition-colors"
-                            >
-                              Cancel
-                            </button>
-                            <button
-                              onClick={handleDeleteAccount}
-                              disabled={deleteConfirmation !== 'DELETE' || !deletePassword}
-                              className="flex-1 px-4 py-3 bg-red-600 hover:bg-red-700 text-white font-semibold rounded-lg transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-                            >
-                              {saving ? 'Deleting...' : 'Delete My Account'}
-                            </button>
-                          </div>
+                      <div className="space-y-4">
+                        <div>
+                          <label className="block text-[#E1E7EF] text-sm font-medium mb-2">
+                            Type DELETE to confirm
+                          </label>
+                          <input
+                            type="text"
+                            value={deleteConfirmation}
+                            onChange={(e) => setDeleteConfirmation(e.target.value)}
+                            placeholder="Type DELETE"
+                            className="w-full px-4 py-3 bg-[#0E1217] border border-[#30363D] rounded-lg text-[#E1E7EF] placeholder-[#7D8590] focus:outline-none focus:border-red-500"
+                          />
                         </div>
-                      )}
+
+                        <div className="flex gap-3">
+                          <button
+                            onClick={() => setDeleteConfirmation('')}
+                            className="flex-1 px-4 py-3 bg-[#21262D] hover:bg-[#30363D] text-[#E1E7EF] font-medium rounded-lg transition-colors"
+                          >
+                            Cancel
+                          </button>
+                          <button
+                            onClick={handleDeleteAccount}
+                            disabled={deleteConfirmation !== 'DELETE' || deleting}
+                            className="flex-1 px-4 py-3 bg-red-600 hover:bg-red-700 text-white font-semibold rounded-lg transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                          >
+                            {deleting ? 'Deleting...' : 'Delete My Account'}
+                          </button>
+                        </div>
+                      </div>
                     </div>
                   </div>
                 )}

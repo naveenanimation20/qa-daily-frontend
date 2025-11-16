@@ -32,6 +32,150 @@ class ApiService {
   }
 
   // ==========================================
+  // 🆕 PACKAGE 3: TOOLTIPS API
+  // ==========================================
+
+  async getTooltips() {
+    try {
+      const response = await fetch(`${API_BASE_URL}/api/tooltips`);
+      
+      if (!response.ok) {
+        throw new Error(`HTTP error! status: ${response.status}`);
+      }
+      
+      return response.json();
+    } catch (error) {
+      console.error('Error fetching tooltips:', error);
+      throw error;
+    }
+  }
+
+  // ==========================================
+  // 🆕 PACKAGE 3: USER PROFILE HOVER API
+  // ==========================================
+
+  async getUserProfile(userId) {
+    try {
+      const response = await fetch(`${API_BASE_URL}/api/user/profile/${userId}`);
+      
+      if (!response.ok) {
+        throw new Error(`HTTP error! status: ${response.status}`);
+      }
+      
+      return response.json();
+    } catch (error) {
+      console.error('Error fetching user profile:', error);
+      throw error;
+    }
+  }
+
+  // ==========================================
+  // 🆕 PACKAGE 3: SHARE TRACKING API
+  // ==========================================
+
+  async getArticleShareUrl(articleId) {
+    try {
+      const response = await fetch(`${API_BASE_URL}/api/articles/${articleId}/share`);
+      
+      if (!response.ok) {
+        throw new Error(`HTTP error! status: ${response.status}`);
+      }
+      
+      return response.json();
+    } catch (error) {
+      console.error('Error getting share URL:', error);
+      throw error;
+    }
+  }
+
+  async trackArticleView(articleId, referrer = null) {
+    try {
+      return await this.fetchWithAuth(`${API_BASE_URL}/api/articles/${articleId}/view`, {
+        method: 'POST',
+        body: JSON.stringify({ referrer })
+      });
+    } catch (error) {
+      console.error('Error tracking article view:', error);
+      // Don't throw - tracking failures shouldn't break the app
+    }
+  }
+
+  // ==========================================
+  // 🆕 PACKAGE 3: FOLLOW/BLOCK SOURCES API
+  // ==========================================
+
+  async followSource(sourceId) {
+    try {
+      return await this.fetchWithAuth(`${API_BASE_URL}/api/sources/${sourceId}/follow`, {
+        method: 'POST'
+      });
+    } catch (error) {
+      console.error('Error following source:', error);
+      throw error;
+    }
+  }
+
+  async unfollowSource(sourceId) {
+    try {
+      return await this.fetchWithAuth(`${API_BASE_URL}/api/sources/${sourceId}/follow`, {
+        method: 'DELETE'
+      });
+    } catch (error) {
+      console.error('Error unfollowing source:', error);
+      throw error;
+    }
+  }
+
+  async blockSource(sourceId) {
+    try {
+      return await this.fetchWithAuth(`${API_BASE_URL}/api/sources/${sourceId}/block`, {
+        method: 'POST'
+      });
+    } catch (error) {
+      console.error('Error blocking source:', error);
+      throw error;
+    }
+  }
+
+  async unblockSource(sourceId) {
+    try {
+      return await this.fetchWithAuth(`${API_BASE_URL}/api/sources/${sourceId}/block`, {
+        method: 'DELETE'
+      });
+    } catch (error) {
+      console.error('Error unblocking source:', error);
+      throw error;
+    }
+  }
+
+  async getFollowedSources() {
+    try {
+      return await this.fetchWithAuth(`${API_BASE_URL}/api/sources/user/following`);
+    } catch (error) {
+      console.error('Error fetching followed sources:', error);
+      throw error;
+    }
+  }
+
+  async getBlockedSources() {
+    try {
+      return await this.fetchWithAuth(`${API_BASE_URL}/api/sources/user/blocked`);
+    } catch (error) {
+      console.error('Error fetching blocked sources:', error);
+      throw error;
+    }
+  }
+
+  async getSourceStatus(sourceId) {
+    try {
+      return await this.fetchWithAuth(`${API_BASE_URL}/api/sources/${sourceId}/status`);
+    } catch (error) {
+      console.error('Error fetching source status:', error);
+      throw error;
+    }
+  }
+
+  // ==========================================
   // ARTICLES
   // ==========================================
 
@@ -39,34 +183,22 @@ class ApiService {
     try {
       const params = new URLSearchParams();
       
-      // Pagination
       if (filters.page) params.append('page', filters.page);
       if (filters.limit) params.append('limit', filters.limit || 30);
-      
-      // Search
       if (filters.search) params.append('search', filters.search);
       
-      // Category filter
       if (filters.category && filters.category !== 'all') {
         params.append('category', filters.category);
       }
       
-      // Sort (newest, top, discussed)
       if (filters.sort) params.append('sort', filters.sort);
-      
-      // Source filter
       if (filters.source) params.append('source', filters.source);
       
-      // 🆕 NEW: Multiple source IDs filter
       if (filters.sourceIds && filters.sourceIds.length > 0) {
         params.append('sourceIds', filters.sourceIds.join(','));
       }
       
       const url = `${API_BASE_URL}/api/articles/latest?${params.toString()}`;
-      
-      console.log('🔍 Fetching articles with filters:', filters);
-      console.log('🌐 API URL:', url);
-      
       const response = await fetch(url);
       
       if (!response.ok) {
@@ -75,7 +207,6 @@ class ApiService {
       
       const data = await response.json();
       
-      // Handle both old and new API response formats
       return {
         articles: data.articles || data.data || data,
         pagination: data.pagination || {
@@ -139,19 +270,19 @@ class ApiService {
   // ==========================================
 
   async voteOnArticle(articleId, voteType) {
-    try {
-      return await this.fetchWithAuth(
-        `${API_BASE_URL}/api/votes-comments/articles/${articleId}/vote`,
-        {
-          method: 'POST',
-          body: JSON.stringify({ type: voteType })
-        }
-      );
-    } catch (error) {
-      console.error('Error voting on article:', error);
-      throw error;
-    }
+  try {
+    return await this.fetchWithAuth(
+      `${API_BASE_URL}/api/articles/${articleId}/vote`,  // ✅ Changed path
+      {
+        method: 'POST',
+        body: JSON.stringify({ vote_type: voteType })
+      }
+    );
+  } catch (error) {
+    console.error('Error voting on article:', error);
+    throw error;
   }
+}
 
   async getUserVoteForArticle(articleId) {
     try {
@@ -207,13 +338,7 @@ class ApiService {
       });
       
       const url = `${API_BASE_URL}/api/votes-comments/comments/${commentId}/replies?${params}`;
-      
-      console.log(`🔧 getCommentReplies URL: ${url}`);
-      
       const response = await this.fetchWithAuth(url);
-      
-      console.log(`🔧 getCommentReplies called with auth for comment ${commentId}, got ${response?.length || 0} replies`);
-      console.log(`📦 Full reply data:`, response);
       
       return response;
     } catch (error) {
@@ -395,7 +520,7 @@ class ApiService {
   }
 
   // ==========================================
-  // 🆕 NEW: SOURCES & PREFERENCES
+  // SOURCES & PREFERENCES
   // ==========================================
 
   async getAllSources() {
