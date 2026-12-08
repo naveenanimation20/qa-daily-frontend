@@ -5,8 +5,47 @@
 @tailwind utilities;
 
 @layer base {
+  /* Theme tokens as RGB channels so Tailwind opacity modifiers still work. */
   :root {
     color-scheme: light;
+    --c-canvas: 245 247 250;
+    --c-surface: 255 255 255;
+    --c-elevated: 242 244 247;
+    --c-raised: 233 237 242;
+    --c-line: 227 231 237;
+    --c-line-strong: 205 212 221;
+    --c-fg: 15 23 42;
+    --c-muted: 75 85 101;
+    --c-subtle: 138 148 166;
+    --c-brand: 29 91 216;
+    --c-brand-strong: 23 75 181;
+    --c-brand-soft: 29 91 216;
+    --c-brand-tint: 234 241 253;
+    --shadow-card: 0 1px 2px rgba(16, 24, 40, 0.04);
+    --shadow-lift: 0 4px 16px -4px rgba(16, 24, 40, 0.1), 0 2px 4px -2px rgba(16, 24, 40, 0.06);
+    --shadow-pop: 0 12px 32px -8px rgba(16, 24, 40, 0.18), 0 4px 8px -4px rgba(16, 24, 40, 0.06);
+    --shimmer: rgba(255, 255, 255, 0.7);
+  }
+
+  .dark {
+    color-scheme: dark;
+    --c-canvas: 11 17 32;
+    --c-surface: 18 26 43;
+    --c-elevated: 24 34 53;
+    --c-raised: 31 43 66;
+    --c-line: 36 49 73;
+    --c-line-strong: 51 67 95;
+    --c-fg: 231 236 243;
+    --c-muted: 164 175 194;
+    --c-subtle: 116 129 153;
+    --c-brand: 59 125 240;
+    --c-brand-strong: 86 145 245;
+    --c-brand-soft: 125 168 247;
+    --c-brand-tint: 23 42 77;
+    --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.3);
+    --shadow-lift: 0 6px 20px -6px rgba(0, 0, 0, 0.6), 0 2px 4px -2px rgba(0, 0, 0, 0.4);
+    --shadow-pop: 0 16px 40px -8px rgba(0, 0, 0, 0.7), 0 4px 8px -4px rgba(0, 0, 0, 0.4);
+    --shimmer: rgba(255, 255, 255, 0.06);
   }
 
   html {
@@ -30,7 +69,7 @@
   /* Scrollbars */
   * {
     scrollbar-width: thin;
-    scrollbar-color: theme('colors.line-strong') transparent;
+    scrollbar-color: rgb(var(--c-line-strong)) transparent;
   }
   ::-webkit-scrollbar {
     width: 10px;
@@ -40,13 +79,13 @@
     background: transparent;
   }
   ::-webkit-scrollbar-thumb {
-    background: theme('colors.line');
+    background: rgb(var(--c-line));
     border-radius: 999px;
     border: 2px solid transparent;
     background-clip: content-box;
   }
   ::-webkit-scrollbar-thumb:hover {
-    background-color: theme('colors.line-strong');
+    background-color: rgb(var(--c-line-strong));
   }
 }
 
@@ -120,10 +159,12 @@
 
   /* Alerts */
   .alert-error {
-    @apply flex items-start gap-2 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700;
+    @apply flex items-start gap-2 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700
+      dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-300;
   }
   .alert-success {
-    @apply flex items-start gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-700;
+    @apply flex items-start gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-700
+      dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-300;
   }
 
   /* Skeleton loader */
@@ -133,7 +174,7 @@
   .skeleton::after {
     content: '';
     @apply absolute inset-0 -translate-x-full animate-shimmer;
-    background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.7), transparent);
+    background: linear-gradient(90deg, transparent, var(--shimmer), transparent);
   }
 
   .text-gradient {
@@ -149,6 +190,22 @@
     display: none;
   }
 }
+
+/* Dark-mode versions of the few status colors used directly in components
+   (errors, success, warnings, info). Kept here so components stay simple. */
+.dark .bg-red-50, .dark .bg-red-50\/60 { background-color: rgb(239 68 68 / 0.1); }
+.dark .hover\:bg-red-100:hover { background-color: rgb(239 68 68 / 0.18); }
+.dark .border-red-200, .dark .hover\:border-red-200:hover { border-color: rgb(239 68 68 / 0.3); }
+.dark .text-red-600, .dark .text-red-700, .dark .hover\:text-red-600:hover { color: rgb(248 113 113); }
+.dark .bg-emerald-50 { background-color: rgb(16 185 129 / 0.1); }
+.dark .border-emerald-200 { border-color: rgb(16 185 129 / 0.3); }
+.dark .text-emerald-600, .dark .text-emerald-700, .dark .hover\:text-emerald-600:hover { color: rgb(52 211 153); }
+.dark .bg-amber-50 { background-color: rgb(245 158 11 / 0.1); }
+.dark .border-amber-200 { border-color: rgb(245 158 11 / 0.3); }
+.dark .text-amber-600, .dark .text-amber-800 { color: rgb(251 191 36); }
+.dark .bg-sky-50 { background-color: rgb(14 165 233 / 0.1); }
+.dark .border-sky-200 { border-color: rgb(14 165 233 / 0.3); }
+.dark .text-sky-700 { color: rgb(56 189 248); }
 
 @media (prefers-reduced-motion: reduce) {
   *,

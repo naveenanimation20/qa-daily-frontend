@@ -29,11 +29,23 @@ export default function Sources({ onBack, onSourceSelect }) {
     fetchSources();
   }, []);
 
+  // The backend lists a few publishers twice (old and new feed). Keep the
+  // entry with the most articles so each name appears once.
+  const dedupe = (list = []) => {
+    const best = new Map();
+    list.forEach((s) => {
+      const key = (s.name || s.id || '').toLowerCase();
+      const prev = best.get(key);
+      if (!prev || (s.article_count || 0) > (prev.article_count || 0)) best.set(key, s);
+    });
+    return list.filter((s) => best.get((s.name || s.id || '').toLowerCase()) === s);
+  };
+
   const tabs = [
-    { id: 'trending', label: 'Trending', data: sources?.trending || [] },
-    { id: 'popular', label: 'Popular', data: sources?.popular || [] },
-    { id: 'recently-added', label: 'Recently added', data: sources?.recentlyAdded || [] },
-    { id: 'all', label: 'All', data: sources?.all || [] },
+    { id: 'trending', label: 'Trending', data: dedupe(sources?.trending) },
+    { id: 'popular', label: 'Popular', data: dedupe(sources?.popular) },
+    { id: 'recently-added', label: 'Recently added', data: dedupe(sources?.recentlyAdded) },
+    { id: 'all', label: 'All', data: dedupe(sources?.all) },
   ];
 
   const current = tabs.find((t) => t.id === activeTab)?.data || [];
@@ -49,10 +61,8 @@ export default function Sources({ onBack, onSourceSelect }) {
         title="Sources"
         subtitle="Discover quality QA & testing publishers"
         actions={
-          sources?.total || sources?.all?.length ? (
-            <span className="hidden sm:inline text-sm text-muted">
-              {(sources.total || sources.all.length).toLocaleString()} sources
-            </span>
+          tabs[3].data.length ? (
+            <span className="hidden sm:inline text-sm text-muted">{tabs[3].data.length.toLocaleString()} sources</span>
           ) : null
         }
       />

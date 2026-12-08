@@ -1,4 +1,5 @@
 import { ArrowLeft } from 'lucide-react';
+import ThemeToggle from './ThemeToggle';
 
 // Sticky header used by secondary pages (Bookmarks, Sources, Profile, ...).
 export default function PageHeader({ onBack, title, subtitle, icon, actions, children }) {
@@ -17,6 +18,7 @@ export default function PageHeader({ onBack, title, subtitle, icon, actions, chi
             {subtitle && <p className="text-xs sm:text-sm text-muted truncate">{subtitle}</p>}
           </div>
           {actions && <div className="flex items-center gap-2 flex-shrink-0">{actions}</div>}
+          <ThemeToggle className="flex-shrink-0" />
         </div>
         {children}
       </div>

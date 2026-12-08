@@ -31,7 +31,10 @@ export default function SourceDetail({ sourceName, onBack, currentUser, onArticl
       try {
         const sourcesData = await api.getSources();
         const list = sourcesData?.all || sourcesData?.sources || [];
-        const current = list.find((s) => s.name === sourceName);
+        // A few publishers are listed twice; prefer the entry that has articles.
+        const current = list
+          .filter((s) => s.name === sourceName)
+          .sort((a, b) => (b.article_count || 0) - (a.article_count || 0))[0];
         if (!current) throw new Error('Source not found');
         if (cancelled) return;
         setSource(current);
@@ -236,7 +239,7 @@ export default function SourceDetail({ sourceName, onBack, currentUser, onArticl
 
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-5">
               <h2 className="text-lg font-bold text-fg">All articles</h2>
-              <div role="tablist" className="flex gap-1 p-1 rounded-xl bg-surface border border-line self-start">
+              <div role="tablist" className="flex gap-1 p-1 rounded-xl bg-canvas border border-line self-start">
                 {[
                   { id: 'recent', label: 'Recent' },
                   { id: 'top', label: 'Top' },

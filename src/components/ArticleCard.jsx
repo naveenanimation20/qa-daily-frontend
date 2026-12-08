@@ -5,7 +5,14 @@ import ArticleModal from './ArticleModal';
 import { getInitials, getArticleDate, getArticleUrl, getSourceName, timeAgo, compactNumber } from '../utils/format';
 
 // Deterministic soft tint per source so placeholders vary but stay calm.
-const TINTS = ['bg-blue-50', 'bg-sky-50', 'bg-slate-100', 'bg-indigo-50', 'bg-cyan-50', 'bg-gray-100'];
+const TINTS = [
+  'bg-blue-50 dark:bg-blue-500/10',
+  'bg-sky-50 dark:bg-sky-500/10',
+  'bg-slate-100 dark:bg-slate-400/10',
+  'bg-indigo-50 dark:bg-indigo-500/10',
+  'bg-cyan-50 dark:bg-cyan-500/10',
+  'bg-gray-100 dark:bg-gray-400/10',
+];
 
 const hash = (s = '') => [...s].reduce((acc, c) => (c.charCodeAt(0) + ((acc << 5) - acc)) | 0, 0);
 const tintFor = (text) => TINTS[Math.abs(hash(text || 'qa')) % TINTS.length];
@@ -61,7 +68,7 @@ export default function ArticleCard({ article, currentUser, onArticleUpdate, onB
             />
           ) : (
             <div className={`h-full w-full ${tintFor(source)} flex items-center justify-center`}>
-              <span className="h-14 w-14 rounded-2xl bg-white border border-line shadow-sm flex items-center justify-center text-lg font-bold text-brand">
+              <span className="h-14 w-14 rounded-2xl bg-surface border border-line shadow-sm flex items-center justify-center text-lg font-bold text-brand">
                 {getInitials(source)}
               </span>
             </div>

@@ -356,10 +356,11 @@ function App() {
                   </span>
                 )}
               </p>
-              {(selectedSourceIds.length > 0 || selectedCategory !== 'all') && !loading && (
+              {(selectedSourceIds.length > 0 || selectedCategory !== 'all' || searchQuery) && !loading && (
                 <button
                   onClick={() => {
                     setSelectedCategory('all');
+                    setSearchQuery('');
                     if (selectedSourceIds.length) {
                       setSelectedSourceIds([]);
                       api.updateSourcePreferences({ selectedSources: [], sourceFilterMode: 'custom' }).catch(() => {});
