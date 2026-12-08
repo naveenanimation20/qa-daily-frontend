@@ -116,7 +116,7 @@ export default function SubmitArticle({ isOpen, onClose, onSuccess, currentUser 
 
           <div>
             <label htmlFor="sa-link" className="label">
-              Article URL <span className="text-red-400">*</span>
+              Article URL <span className="text-red-600">*</span>
             </label>
             <input
               id="sa-link"
@@ -133,7 +133,7 @@ export default function SubmitArticle({ isOpen, onClose, onSuccess, currentUser 
 
           <div>
             <label htmlFor="sa-category" className="label">
-              Category <span className="text-red-400">*</span>
+              Category <span className="text-red-600">*</span>
             </label>
             <select id="sa-category" name="category" value={formData.category} onChange={handleChange} className="input">
               {TESTING_CATEGORIES.map((c) => (
@@ -147,13 +147,13 @@ export default function SubmitArticle({ isOpen, onClose, onSuccess, currentUser 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
               <label htmlFor="sa-name" className="label">
-                Your name <span className="text-red-400">*</span>
+                Your name <span className="text-red-600">*</span>
               </label>
               <input id="sa-name" name="name" value={formData.name} onChange={handleChange} className="input" placeholder="Jane Doe" required />
             </div>
             <div>
               <label htmlFor="sa-email" className="label">
-                Your email <span className="text-red-400">*</span>
+                Your email <span className="text-red-600">*</span>
               </label>
               <input
                 id="sa-email"

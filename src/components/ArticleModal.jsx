@@ -158,8 +158,8 @@ export default function ArticleModal({ article, currentUser, isOpen, onClose, on
     const Icon = type === 'up' ? ArrowBigUp : ArrowBigDown;
     const activeCls =
       type === 'up'
-        ? 'bg-emerald-500/15 text-emerald-400 border-emerald-500/40'
-        : 'bg-red-500/15 text-red-400 border-red-500/40';
+        ? 'bg-emerald-50 text-emerald-600 border-emerald-200'
+        : 'bg-red-50 text-red-600 border-red-200';
     return (
       <button
         onClick={() => handleVote(type)}
@@ -180,7 +180,7 @@ export default function ArticleModal({ article, currentUser, isOpen, onClose, on
         {/* Main column */}
         <div className="flex-1 min-w-0 overflow-y-auto">
           <div className="sticky top-0 z-10 flex items-center justify-between gap-3 px-5 sm:px-6 py-3 bg-surface/90 backdrop-blur border-b border-line">
-            <span className="badge bg-brand/15 text-brand-soft truncate">{displaySource}</span>
+            <span className="badge bg-brand-tint text-brand-soft truncate">{displaySource}</span>
             <button onClick={onClose} className="icon-btn -mr-2" aria-label="Close">
               <X size={20} />
             </button>
@@ -287,7 +287,7 @@ function ShareRow({ onShare, onCopy, copied, vertical = false }) {
           vertical ? 'p-2.5' : 'px-3 py-2'
         }`}
       >
-        <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-brand/15 text-brand-soft">
+        <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-brand-tint text-brand-soft">
           {copied ? <Check size={15} /> : <Link2 size={15} />}
         </span>
         <span className="text-xs font-medium text-fg">{copied ? 'Copied!' : 'Copy link'}</span>
@@ -301,7 +301,7 @@ function ShareRow({ onShare, onCopy, copied, vertical = false }) {
             vertical ? 'p-2.5' : 'p-2'
           }`}
         >
-          <span className={`flex h-7 w-7 items-center justify-center rounded-lg bg-white/5 ${t.color}`}>
+          <span className={`flex h-7 w-7 items-center justify-center rounded-lg bg-elevated ${t.color}`}>
             <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
               <path d={t.path} />
             </svg>

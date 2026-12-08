@@ -7,34 +7,35 @@ export default {
   theme: {
     extend: {
       colors: {
-        // Surfaces (darkest → lightest)
-        canvas: '#0A0D13',
-        surface: '#10141C',
-        elevated: '#161B25',
-        raised: '#1D2330',
+        // Surfaces: page background → cards → subtle fills
+        canvas: '#F5F7FA',
+        surface: '#FFFFFF',
+        elevated: '#F2F4F7',
+        raised: '#E9EDF2',
         // Borders
-        line: '#262E3C',
-        'line-strong': '#343E50',
+        line: '#E3E7ED',
+        'line-strong': '#CDD4DD',
         // Text
-        fg: '#E8ECF4',
-        muted: '#8C97AA',
-        subtle: '#5F6A7D',
-        // Brand
+        fg: '#0F172A',
+        muted: '#4B5565',
+        subtle: '#8A94A6',
+        // Brand (solid blue, no gradients)
         brand: {
-          DEFAULT: '#7B7BFF',
-          strong: '#6363F0',
-          soft: '#A3A3FF',
+          DEFAULT: '#1D5BD8',
+          strong: '#174BB5',
+          soft: '#1D5BD8',
+          tint: '#EAF1FD',
         },
-        'brand-2': '#A65EFF',
+        'brand-2': '#1D5BD8',
       },
       fontFamily: {
         sans: ['Inter', '-apple-system', 'BlinkMacSystemFont', 'Segoe UI', 'Roboto', 'sans-serif'],
       },
       boxShadow: {
-        card: '0 1px 2px rgba(0,0,0,.25), 0 0 0 1px rgba(255,255,255,.02) inset',
-        lift: '0 12px 32px -12px rgba(0,0,0,.6), 0 0 0 1px rgba(123,123,255,.35)',
-        glow: '0 8px 24px -8px rgba(123,123,255,.55)',
-        pop: '0 24px 64px -16px rgba(0,0,0,.75)',
+        card: '0 1px 2px rgba(16,24,40,.04)',
+        lift: '0 4px 16px -4px rgba(16,24,40,.10), 0 2px 4px -2px rgba(16,24,40,.06)',
+        glow: 'none',
+        pop: '0 12px 32px -8px rgba(16,24,40,.18), 0 4px 8px -4px rgba(16,24,40,.06)',
       },
       keyframes: {
         'fade-in': { from: { opacity: 0 }, to: { opacity: 1 } },

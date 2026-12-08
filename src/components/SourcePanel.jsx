@@ -115,7 +115,7 @@ function SourcePanel({ onSourcesChange, selectedSources, isOpen, onToggle }) {
     <>
       {/* Mobile backdrop */}
       {isOpen && (
-        <div className="fixed inset-0 z-40 bg-black/60 backdrop-blur-sm lg:hidden animate-fade-in" onClick={onToggle} />
+        <div className="fixed inset-0 z-40 bg-slate-900/40 backdrop-blur-sm lg:hidden animate-fade-in" onClick={onToggle} />
       )}
 
       <aside
@@ -209,14 +209,13 @@ function SourcePanel({ onSourcesChange, selectedSources, isOpen, onToggle }) {
                         size={15}
                         className={`text-subtle transition-transform flex-shrink-0 ${isExpanded ? 'rotate-90' : ''}`}
                       />
-                      <span className="text-sm" aria-hidden="true">{meta.icon}</span>
                       <span className="text-sm font-medium text-fg truncate">{meta.label}</span>
                     </button>
                     <button
                       onClick={() => toggleCategoryAll(list)}
                       title={allOn ? 'Deselect all in category' : 'Select all in category'}
                       className={`mr-2 rounded-md px-1.5 py-0.5 text-[11px] font-semibold tabular-nums transition-colors ${
-                        selectedIn > 0 ? 'bg-brand/15 text-brand-soft' : 'text-subtle hover:text-fg'
+                        selectedIn > 0 ? 'bg-brand-tint text-brand-soft' : 'text-subtle hover:text-fg'
                       }`}
                     >
                       {selectedIn}/{list.length}

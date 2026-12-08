@@ -99,7 +99,7 @@ export default function Sources({ onBack, onSourceSelect }) {
           </div>
         ) : error ? (
           <EmptyState
-            icon="⚠️"
+            icon="alert"
             title={error}
             action={
               <button onClick={fetchSources} className="btn-primary">
@@ -108,14 +108,14 @@ export default function Sources({ onBack, onSourceSelect }) {
             }
           />
         ) : filtered.length === 0 ? (
-          <EmptyState icon="📭" title="No sources found" description={query ? `Nothing matches “${query}”.` : 'Try another tab.'} />
+          <EmptyState icon="inbox" title="No sources found" description={query ? `Nothing matches “${query}”.` : 'Try another tab.'} />
         ) : (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3">
             {filtered.map((source) => (
               <button
                 key={source.id}
                 onClick={() => onSourceSelect(source.name)}
-                className="group card p-4 text-left flex items-start gap-3 transition-all hover:-translate-y-0.5 hover:border-brand/40 hover:shadow-lift"
+                className="group card p-4 text-left flex items-start gap-3 transition-all hover:border-line-strong hover:shadow-lift"
               >
                 <SourceLogo src={source.logo} name={source.name} />
                 <div className="flex-1 min-w-0">
@@ -127,7 +127,7 @@ export default function Sources({ onBack, onSourceSelect }) {
                       <Newspaper size={12} /> {compactNumber(source.article_count)} articles
                     </span>
                     {source.is_trending && (
-                      <span className="inline-flex items-center gap-1 text-amber-400">
+                      <span className="inline-flex items-center gap-1 text-amber-600">
                         <Flame size={12} /> Trending
                       </span>
                     )}

@@ -72,10 +72,10 @@ export default function VerifyEmail({ onVerified }) {
 
       {status === 'success' && (
         <div className="text-center py-2">
-          <div className="h-16 w-16 rounded-full bg-emerald-500/15 flex items-center justify-center mx-auto mb-5">
-            <CheckCircle2 size={36} className="text-emerald-400" />
+          <div className="h-16 w-16 rounded-full bg-emerald-50 flex items-center justify-center mx-auto mb-5">
+            <CheckCircle2 size={36} className="text-emerald-600" />
           </div>
-          <h2 className="text-xl font-semibold text-fg mb-2">Email verified 🎉</h2>
+          <h2 className="text-xl font-semibold text-fg mb-2">Email verified</h2>
           <p className="text-sm text-muted mb-5">{message}</p>
           {userData && (
             <div className="rounded-xl border border-line bg-canvas p-4 mb-5">
@@ -89,8 +89,8 @@ export default function VerifyEmail({ onVerified }) {
 
       {status === 'error' && (
         <div className="text-center py-2">
-          <div className="h-16 w-16 rounded-full bg-red-500/15 flex items-center justify-center mx-auto mb-5">
-            <XCircle size={36} className="text-red-400" />
+          <div className="h-16 w-16 rounded-full bg-red-50 flex items-center justify-center mx-auto mb-5">
+            <XCircle size={36} className="text-red-600" />
           </div>
           <h2 className="text-xl font-semibold text-fg mb-3">Verification failed</h2>
           <div className="alert-error mb-5 justify-center">{message}</div>

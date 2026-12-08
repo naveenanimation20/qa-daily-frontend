@@ -31,7 +31,7 @@ export default function Avatar({ src, name, size = 'md', className = '' }) {
   return (
     <div
       aria-label={name || 'User avatar'}
-      className={`${base} bg-gradient-to-br from-brand to-brand-2 text-white font-semibold flex items-center justify-center select-none`}
+      className={`${base} bg-brand text-white font-semibold flex items-center justify-center select-none`}
     >
       {getInitials(name)}
     </div>

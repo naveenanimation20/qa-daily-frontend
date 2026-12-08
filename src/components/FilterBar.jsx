@@ -18,7 +18,6 @@ export default function FilterBar({ selectedCategory, onCategoryChange }) {
               onClick={() => onCategoryChange(category.id)}
               className={active ? 'chip-active' : 'chip-idle'}
             >
-              <span aria-hidden="true">{category.icon}</span>
               {category.name}
             </button>
           );

@@ -131,7 +131,7 @@ export default function SourceDetail({ sourceName, onBack, currentUser, onArticl
       <div className="min-h-screen bg-canvas">
         <PageHeader onBack={onBack} title={sourceName} />
         <EmptyState
-          icon="❌"
+          icon="missing"
           title={error || 'Source not found'}
           action={
             <button onClick={onBack} className="btn-primary">
@@ -169,8 +169,8 @@ export default function SourceDetail({ sourceName, onBack, currentUser, onArticl
                 aria-pressed={isBlocked}
                 className={`px-3 py-2 ${
                   isBlocked
-                    ? 'btn border bg-red-500/15 text-red-400 border-red-500/40 hover:bg-red-500/25'
-                    : 'btn-secondary hover:border-red-500/40 hover:text-red-400'
+                    ? 'btn border bg-red-50 text-red-600 border-red-200 hover:bg-red-100'
+                    : 'btn-secondary hover:border-red-200 hover:text-red-600'
                 }`}
                 title={isBlocked ? 'Unblock this source' : 'Hide articles from this source'}
               >
@@ -196,17 +196,17 @@ export default function SourceDetail({ sourceName, onBack, currentUser, onArticl
                 <Newspaper size={13} className="text-muted" /> {compactNumber(source.article_count)} articles
               </span>
               {source.is_trending && (
-                <span className="badge bg-amber-500/10 text-amber-400 border border-amber-500/30 normal-case tracking-normal text-xs py-1 px-2.5">
+                <span className="badge bg-amber-50 text-amber-600 border border-amber-200 normal-case tracking-normal text-xs py-1 px-2.5">
                   <Flame size={13} /> Trending
                 </span>
               )}
               {source.category && (
-                <span className="badge bg-brand/10 text-brand-soft border border-brand/30 normal-case tracking-normal text-xs py-1 px-2.5">
+                <span className="badge bg-brand-tint text-brand-soft border border-brand/30 normal-case tracking-normal text-xs py-1 px-2.5">
                   {source.category.replace(/-/g, ' ')}
                 </span>
               )}
               {isBlocked && (
-                <span className="badge bg-red-500/10 text-red-400 border border-red-500/30 normal-case tracking-normal text-xs py-1 px-2.5">
+                <span className="badge bg-red-50 text-red-600 border border-red-200 normal-case tracking-normal text-xs py-1 px-2.5">
                   Hidden from your feed
                 </span>
               )}
@@ -248,7 +248,7 @@ export default function SourceDetail({ sourceName, onBack, currentUser, onArticl
                     aria-selected={activeTab === tab.id}
                     onClick={() => setActiveTab(tab.id)}
                     className={`px-3.5 py-1.5 rounded-lg text-sm font-medium transition-colors ${
-                      activeTab === tab.id ? 'bg-raised text-fg shadow-sm' : 'text-muted hover:text-fg'
+                      activeTab === tab.id ? 'bg-surface text-fg shadow-sm' : 'text-muted hover:text-fg'
                     }`}
                   >
                     {tab.label}
@@ -258,7 +258,7 @@ export default function SourceDetail({ sourceName, onBack, currentUser, onArticl
             </div>
 
             {sortedArticles.length === 0 ? (
-              <EmptyState icon="🔭" title="No articles yet" description="Check back later for new content from this source." />
+              <EmptyState icon="inbox" title="No articles yet" description="Check back later for new content from this source." />
             ) : (
               <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,300px),1fr))] gap-4 sm:gap-5">
                 {sortedArticles.map((article) => (

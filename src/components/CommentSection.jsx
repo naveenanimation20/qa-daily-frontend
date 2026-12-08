@@ -159,7 +159,7 @@ export default function CommentSection({ articleId, currentUser, commentCount = 
           {expanded && (
             <div className="flex items-center justify-between mt-2 gap-3 animate-fade-in">
               <span
-                className={`text-xs ${charsLeft < 0 ? 'text-red-400' : charsLeft < 100 ? 'text-amber-400' : 'text-subtle'}`}
+                className={`text-xs ${charsLeft < 0 ? 'text-red-600' : charsLeft < 100 ? 'text-amber-600' : 'text-subtle'}`}
               >
                 {charsLeft >= 0 ? `${charsLeft} left · ⌘/Ctrl+Enter to post` : `${-charsLeft} over limit`}
               </span>

@@ -39,7 +39,7 @@ export default function Bookmarks({ onBack, currentUser }) {
         title="Bookmarks"
         subtitle={loading ? 'Loading…' : `${bookmarks.length} ${bookmarks.length === 1 ? 'article' : 'articles'} saved`}
         icon={
-          <div className="h-10 w-10 rounded-xl bg-gradient-to-br from-brand to-brand-2 flex items-center justify-center shadow-glow">
+          <div className="h-10 w-10 rounded-xl bg-brand flex items-center justify-center">
             <BookmarkIcon size={18} className="text-white" />
           </div>
         }
@@ -54,7 +54,7 @@ export default function Bookmarks({ onBack, currentUser }) {
           </div>
         ) : error ? (
           <EmptyState
-            icon="⚠️"
+            icon="alert"
             title={error}
             action={
               <button onClick={fetchBookmarks} className="btn-primary">
@@ -64,7 +64,7 @@ export default function Bookmarks({ onBack, currentUser }) {
           />
         ) : bookmarks.length === 0 ? (
           <EmptyState
-            icon="📚"
+            icon="bookmark"
             title="No bookmarks yet"
             description="Tap the bookmark icon on any article to save it here for later."
             action={

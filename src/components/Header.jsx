@@ -6,7 +6,7 @@ import useClickOutside from '../hooks/useClickOutside';
 export function Logo({ compact = false }) {
   return (
     <div className="flex items-center gap-2.5 flex-shrink-0 select-none">
-      <div className="h-8 w-8 rounded-lg bg-gradient-to-br from-brand to-brand-2 flex items-center justify-center shadow-glow">
+      <div className="h-8 w-8 rounded-lg bg-brand flex items-center justify-center">
         <span className="text-white font-extrabold text-sm tracking-tight">QD</span>
       </div>
       {!compact && <span className="text-lg font-bold tracking-tight text-fg hidden sm:inline">QA Daily</span>}
@@ -66,12 +66,12 @@ export default function Header({
   const profileImage = user?.profile_image || user?.avatar || null;
 
   return (
-    <header className="sticky top-0 z-40 bg-canvas/80 backdrop-blur-xl border-b border-line">
+    <header className="sticky top-0 z-40 bg-surface/90 backdrop-blur-xl border-b border-line">
       <div className="px-4 sm:px-6 lg:px-8 h-16 flex items-center gap-3 sm:gap-4">
         {onToggleSourcePanel && (
           <button
             onClick={onToggleSourcePanel}
-            className={`icon-btn flex-shrink-0 ${sourcePanelOpen ? 'lg:text-brand-soft lg:bg-brand/10' : ''}`}
+            className={`icon-btn flex-shrink-0 ${sourcePanelOpen ? 'lg:text-brand-soft lg:bg-brand-tint' : ''}`}
             aria-label={sourcePanelOpen ? 'Hide sources panel' : 'Show sources panel'}
             aria-expanded={sourcePanelOpen}
             title="My sources"
@@ -158,7 +158,7 @@ export default function Header({
                 <Plus size={16} className="text-muted" /> Submit article
               </button>
               <div className="my-1 border-t border-line" />
-              <button role="menuitem" className="menu-item text-red-400" onClick={go(onLogout)}>
+              <button role="menuitem" className="menu-item text-red-600" onClick={go(onLogout)}>
                 <LogOut size={16} /> Log out
               </button>
             </div>
