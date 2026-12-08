@@ -83,7 +83,7 @@ export default function ProfileHoverCard({ userId, username, children, className
       {isVisible &&
         createPortal(
           <div
-            className="fixed z-[10001] rounded-2xl border border-line bg-elevated shadow-pop overflow-hidden animate-fade-in"
+            className="fixed z-[10001] rounded-2xl border border-line bg-surface shadow-pop overflow-hidden animate-fade-in"
             style={{ top: position.top, left: position.left, width: CARD_W }}
             onMouseEnter={() => clearTimeout(hideTimer.current)}
             onMouseLeave={hide}
@@ -94,9 +94,9 @@ export default function ProfileHoverCard({ userId, username, children, className
               </div>
             ) : p ? (
               <>
-                <div className="h-14 bg-gradient-to-br from-brand/70 to-brand-2/70" />
+                <div className="h-14 bg-brand-tint border-b border-line" />
                 <div className="px-5 pb-5 -mt-8">
-                  <Avatar src={p.profile_image} name={p.name} size="lg" className="ring-4 ring-elevated" />
+                  <Avatar src={p.profile_image} name={p.name} size="lg" className="ring-4 ring-surface" />
                   <h3 className="mt-2 text-base font-bold text-fg">{p.name || username || 'Anonymous'}</h3>
                   {(p.title || p.company) && (
                     <p className="text-xs text-brand-soft">{[p.title, p.company].filter(Boolean).join(' · ')}</p>

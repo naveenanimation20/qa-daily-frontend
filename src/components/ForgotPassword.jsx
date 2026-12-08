@@ -74,8 +74,8 @@ export default function ForgotPassword({ isOpen, onClose }) {
         </form>
       ) : (
         <div className="text-center py-2">
-          <div className="h-14 w-14 rounded-full bg-emerald-500/15 flex items-center justify-center mx-auto mb-4">
-            <Check size={28} className="text-emerald-400" />
+          <div className="h-14 w-14 rounded-full bg-emerald-50 flex items-center justify-center mx-auto mb-4">
+            <Check size={28} className="text-emerald-600" />
           </div>
           <h3 className="text-lg font-semibold text-fg mb-1">Check your inbox</h3>
           <p className="text-sm text-muted mb-6">

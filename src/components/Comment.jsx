@@ -35,7 +35,7 @@ function AutoTextarea({ value, onChange, placeholder, onSubmit, autoFocus }) {
 
 function CharCount({ left }) {
   return (
-    <span className={`text-xs ${left < 0 ? 'text-red-400' : left < 100 ? 'text-amber-400' : 'text-subtle'}`}>
+    <span className={`text-xs ${left < 0 ? 'text-red-600' : left < 100 ? 'text-amber-600' : 'text-subtle'}`}>
       {left >= 0 ? `${left} left` : `${-left} over limit`}
     </span>
   );
@@ -208,7 +208,7 @@ export default function Comment({ comment, currentUser, onReply, onVote, onEdit,
                     >
                       <Pencil size={14} /> Edit
                     </button>
-                    <button role="menuitem" className="menu-item text-red-400" onClick={handleDelete}>
+                    <button role="menuitem" className="menu-item text-red-600" onClick={handleDelete}>
                       <Trash2 size={14} /> Delete
                     </button>
                   </div>
@@ -247,14 +247,14 @@ export default function Comment({ comment, currentUser, onReply, onVote, onEdit,
                 aria-label="Upvote"
                 aria-pressed={userVote === 'upvote'}
                 className={`p-1.5 rounded-md transition-colors ${
-                  userVote === 'upvote' ? 'text-emerald-400' : 'text-subtle hover:text-emerald-400 hover:bg-raised'
+                  userVote === 'upvote' ? 'text-emerald-600' : 'text-subtle hover:text-emerald-600 hover:bg-raised'
                 }`}
               >
                 <ArrowBigUp size={16} fill={userVote === 'upvote' ? 'currentColor' : 'none'} />
               </button>
               <span
                 className={`text-xs font-semibold min-w-[18px] text-center tabular-nums ${
-                  netVotes > 0 ? 'text-emerald-400' : netVotes < 0 ? 'text-red-400' : 'text-muted'
+                  netVotes > 0 ? 'text-emerald-600' : netVotes < 0 ? 'text-red-600' : 'text-muted'
                 }`}
               >
                 {netVotes}
@@ -264,7 +264,7 @@ export default function Comment({ comment, currentUser, onReply, onVote, onEdit,
                 aria-label="Downvote"
                 aria-pressed={userVote === 'downvote'}
                 className={`p-1.5 rounded-md transition-colors ${
-                  userVote === 'downvote' ? 'text-red-400' : 'text-subtle hover:text-red-400 hover:bg-raised'
+                  userVote === 'downvote' ? 'text-red-600' : 'text-subtle hover:text-red-600 hover:bg-raised'
                 }`}
               >
                 <ArrowBigDown size={16} fill={userVote === 'downvote' ? 'currentColor' : 'none'} />
@@ -285,7 +285,7 @@ export default function Comment({ comment, currentUser, onReply, onVote, onEdit,
               <button
                 onClick={toggleReplies}
                 disabled={loadingReplies}
-                className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-semibold text-brand-soft hover:bg-brand/10 transition-colors disabled:opacity-50"
+                className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-semibold text-brand-soft hover:bg-brand-tint transition-colors disabled:opacity-50"
               >
                 {showReplies ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
                 {loadingReplies ? 'Loading…' : `${totalReplies} ${totalReplies === 1 ? 'reply' : 'replies'}`}

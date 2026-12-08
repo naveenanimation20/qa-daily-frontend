@@ -37,7 +37,7 @@ export default function BookmarkButton({ articleId, onBookmarkChange, variant = 
         aria-pressed={isBookmarked}
         className={`btn w-full border ${
           isBookmarked
-            ? 'bg-brand/15 border-brand/40 text-brand-soft hover:bg-brand/20'
+            ? 'bg-brand-tint border-brand/40 text-brand-soft hover:bg-brand/15'
             : 'bg-elevated border-line text-fg hover:bg-raised'
         }`}
       >
@@ -55,7 +55,7 @@ export default function BookmarkButton({ articleId, onBookmarkChange, variant = 
       aria-label={label}
       title={label}
       className={`inline-flex h-8 w-8 items-center justify-center rounded-lg transition-colors disabled:opacity-50 ${
-        isBookmarked ? 'text-brand-soft bg-brand/15 hover:bg-brand/25' : 'text-muted hover:text-brand-soft hover:bg-brand/10'
+        isBookmarked ? 'text-brand-soft bg-brand-tint hover:bg-brand/15' : 'text-muted hover:text-brand-soft hover:bg-brand-tint'
       }`}
     >
       <Bookmark size={16} fill={isBookmarked ? 'currentColor' : 'none'} />

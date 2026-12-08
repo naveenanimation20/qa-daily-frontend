@@ -225,13 +225,13 @@ export default function Profile({ onBack, onLogout, onProfileUpdate }) {
               <div className="card p-5">
                 <div className="flex items-center justify-between mb-2">
                   <p className="text-sm font-semibold text-fg">Profile strength</p>
-                  <span className={`text-sm font-bold ${completeness >= 80 ? 'text-emerald-400' : completeness >= 50 ? 'text-amber-400' : 'text-brand-soft'}`}>
+                  <span className={`text-sm font-bold ${completeness >= 80 ? 'text-emerald-600' : completeness >= 50 ? 'text-amber-600' : 'text-brand-soft'}`}>
                     {completeness}%
                   </span>
                 </div>
                 <div className="h-1.5 w-full rounded-full bg-raised overflow-hidden">
                   <div
-                    className="h-full rounded-full bg-gradient-to-r from-brand to-brand-2 transition-all duration-500"
+                    className="h-full rounded-full bg-brand transition-all duration-500"
                     style={{ width: `${completeness}%` }}
                   />
                 </div>
@@ -261,9 +261,9 @@ export default function Profile({ onBack, onLogout, onProfileUpdate }) {
                       className={`relative flex items-center gap-2 px-4 sm:px-5 py-3.5 text-sm font-medium whitespace-nowrap transition-colors ${
                         active
                           ? danger
-                            ? 'text-red-400'
+                            ? 'text-red-600'
                             : 'text-fg'
-                          : `text-muted ${danger ? 'hover:text-red-400' : 'hover:text-fg'}`
+                          : `text-muted ${danger ? 'hover:text-red-600' : 'hover:text-fg'}`
                       }`}
                     >
                       <Icon size={16} />
@@ -350,10 +350,10 @@ export default function Profile({ onBack, onLogout, onProfileUpdate }) {
 
                 {activeTab === 'security' &&
                   (isOAuth ? (
-                    <div className="flex items-start gap-3 rounded-xl border border-sky-500/30 bg-sky-500/10 p-5">
-                      <Info size={20} className="text-sky-400 flex-shrink-0 mt-0.5" />
+                    <div className="flex items-start gap-3 rounded-xl border border-sky-200 bg-sky-50 p-5">
+                      <Info size={20} className="text-sky-700 flex-shrink-0 mt-0.5" />
                       <div>
-                        <h3 className="font-semibold text-sky-300 mb-1">Signed in with Google</h3>
+                        <h3 className="font-semibold text-sky-700 mb-1">Signed in with Google</h3>
                         <p className="text-sm text-muted">Your password is managed by your Google account.</p>
                       </div>
                     </div>
@@ -446,15 +446,15 @@ export default function Profile({ onBack, onLogout, onProfileUpdate }) {
                 )}
 
                 {activeTab === 'danger' && (
-                  <div className="rounded-xl border border-red-500/30 bg-red-500/5 p-5 sm:p-6">
-                    <h3 className="text-lg font-semibold text-red-400 mb-1 flex items-center gap-2">
+                  <div className="rounded-xl border border-red-200 bg-red-50/60 p-5 sm:p-6">
+                    <h3 className="text-lg font-semibold text-red-600 mb-1 flex items-center gap-2">
                       <AlertCircle size={18} /> Delete account
                     </h3>
                     <p className="text-sm text-muted mb-5">
                       This permanently deletes your account, bookmarks and comments. There’s no going back.
                     </p>
                     <label htmlFor="del-confirm" className="label">
-                      Type <span className="font-mono text-red-400">DELETE</span> to confirm
+                      Type <span className="font-mono text-red-600">DELETE</span> to confirm
                     </label>
                     <input
                       id="del-confirm"

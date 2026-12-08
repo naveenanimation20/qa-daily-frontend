@@ -180,8 +180,8 @@ export default function Login({ onLogin, onShowTerms, onShowPrivacy }) {
       }
     >
       {isInAppBrowser() && (
-        <div className="mb-5 rounded-xl border border-amber-500/30 bg-amber-500/10 p-3.5 text-sm">
-          <p className="font-semibold text-amber-300 mb-1">Opened from a social app?</p>
+        <div className="mb-5 rounded-xl border border-amber-200 bg-amber-50 p-3.5 text-sm">
+          <p className="font-semibold text-amber-800 mb-1">Opened from a social app?</p>
           <p className="text-muted">
             Tap the <strong className="text-fg">⋯ menu</strong> and choose <strong className="text-fg">Open in browser</strong> to
             sign in with Google.
@@ -200,7 +200,7 @@ export default function Login({ onLogin, onShowTerms, onShowPrivacy }) {
             aria-selected={isSignup === signup}
             onClick={() => switchMode(signup)}
             className={`py-2 rounded-lg text-sm font-semibold transition-all ${
-              isSignup === signup ? 'bg-raised text-fg shadow' : 'text-muted hover:text-fg'
+              isSignup === signup ? 'bg-surface text-fg shadow' : 'text-muted hover:text-fg'
             }`}
           >
             {label}
@@ -212,7 +212,7 @@ export default function Login({ onLogin, onShowTerms, onShowPrivacy }) {
         type="button"
         onClick={() => handleSocialLogin('google')}
         disabled={isLoading}
-        className="btn w-full bg-white text-gray-900 hover:bg-gray-100 py-3"
+        className="btn-secondary w-full py-3"
       >
         <svg className="w-5 h-5" viewBox="0 0 24 24" aria-hidden="true">
           <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" />
@@ -245,8 +245,8 @@ export default function Login({ onLogin, onShowTerms, onShowPrivacy }) {
         </div>
       )}
       {requiresVerification && (
-        <div className="mb-4 rounded-xl border border-amber-500/30 bg-amber-500/10 p-3.5">
-          <p className="text-sm text-amber-200 mb-3">Didn’t get the email? Check spam, or send it again.</p>
+        <div className="mb-4 rounded-xl border border-amber-200 bg-amber-50 p-3.5">
+          <p className="text-sm text-amber-800 mb-3">Didn’t get the email? Check spam, or send it again.</p>
           <button onClick={handleResendVerification} disabled={isResending} className="btn-secondary btn-sm w-full">
             <Send size={14} />
             {isResending ? 'Sending…' : 'Resend verification email'}

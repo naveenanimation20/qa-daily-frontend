@@ -3,9 +3,9 @@ import { CheckCircle2, AlertCircle, Info, X } from 'lucide-react';
 import toast from '../../utils/toast';
 
 const STYLES = {
-  success: { icon: CheckCircle2, cls: 'text-emerald-400' },
-  error: { icon: AlertCircle, cls: 'text-red-400' },
-  info: { icon: Info, cls: 'text-brand-soft' },
+  success: { icon: CheckCircle2, cls: 'text-emerald-600' },
+  error: { icon: AlertCircle, cls: 'text-red-600' },
+  info: { icon: Info, cls: 'text-brand' },
 };
 
 export default function Toaster() {
@@ -33,7 +33,7 @@ export default function Toaster() {
           <div
             key={t.id}
             role={t.type === 'error' ? 'alert' : 'status'}
-            className="pointer-events-auto flex items-start gap-3 rounded-xl border border-line bg-elevated/95 backdrop-blur px-4 py-3 shadow-pop animate-toast-in"
+            className="pointer-events-auto flex items-start gap-3 rounded-xl border border-line bg-surface px-4 py-3 shadow-pop animate-toast-in"
           >
             <Icon size={18} className={`${cls} mt-0.5 flex-shrink-0`} />
             <p className="text-sm text-fg flex-1">{t.message}</p>

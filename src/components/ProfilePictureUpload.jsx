@@ -88,14 +88,14 @@ export default function ProfilePictureUpload({ currentUser, onProfileUpdate }) {
       <div className="relative">
         <Avatar src={previewUrl || profilePic} name={displayName} size="xl" className="ring-4 ring-elevated shadow-pop" />
         {uploading && (
-          <div className="absolute inset-0 rounded-full bg-black/60 flex items-center justify-center">
-            <Spinner size={28} className="border-white/30 border-t-white" />
+          <div className="absolute inset-0 rounded-full bg-slate-900/40 flex items-center justify-center">
+            <Spinner size={28} className="border-white/40 border-t-white" />
           </div>
         )}
         {!uploading && (
           <button
             onClick={() => fileInputRef.current?.click()}
-            className="absolute bottom-0 right-0 h-9 w-9 rounded-full bg-gradient-to-br from-brand to-brand-2 text-white flex items-center justify-center ring-4 ring-surface hover:scale-105 transition-transform"
+            className="absolute bottom-0 right-0 h-9 w-9 rounded-full bg-brand text-white flex items-center justify-center ring-4 ring-surface hover:scale-105 transition-transform"
             aria-label="Change profile picture"
           >
             <Camera size={16} />
@@ -114,7 +114,7 @@ export default function ProfilePictureUpload({ currentUser, onProfileUpdate }) {
           <button
             onClick={handleRemove}
             disabled={uploading}
-            className="btn btn-sm border border-red-500/30 bg-red-500/10 text-red-400 hover:bg-red-500/20"
+            className="btn btn-sm border border-red-200 bg-red-50 text-red-600 hover:bg-red-100"
           >
             <X size={14} /> Remove
           </button>

@@ -85,8 +85,8 @@ export default function ResetPassword() {
         </form>
       ) : (
         <div className="text-center py-2">
-          <div className="h-16 w-16 rounded-full bg-emerald-500/15 flex items-center justify-center mx-auto mb-4">
-            <Check size={32} className="text-emerald-400" />
+          <div className="h-16 w-16 rounded-full bg-emerald-50 flex items-center justify-center mx-auto mb-4">
+            <Check size={32} className="text-emerald-600" />
           </div>
           <h2 className="text-xl font-semibold text-fg mb-1">Password updated</h2>
           <p className="text-sm text-muted">Redirecting you to sign in…</p>

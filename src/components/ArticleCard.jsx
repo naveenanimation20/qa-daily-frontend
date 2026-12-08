@@ -2,32 +2,14 @@ import { useEffect, useState } from 'react';
 import { ArrowUpRight, ArrowBigUp, MessageSquare, Clock } from 'lucide-react';
 import BookmarkButton from './BookmarkButton';
 import ArticleModal from './ArticleModal';
-import { getArticleDate, getArticleUrl, getSourceName, timeAgo, compactNumber } from '../utils/format';
+import { getInitials, getArticleDate, getArticleUrl, getSourceName, timeAgo, compactNumber } from '../utils/format';
 
-// Deterministic gradient per source so placeholders are varied but stable.
-const GRADIENTS = [
-  'from-indigo-500/40 via-violet-500/25 to-fuchsia-500/20',
-  'from-sky-500/40 via-cyan-500/25 to-teal-500/20',
-  'from-emerald-500/40 via-teal-500/25 to-cyan-500/20',
-  'from-amber-500/40 via-orange-500/25 to-rose-500/20',
-  'from-rose-500/40 via-pink-500/25 to-violet-500/20',
-  'from-violet-500/40 via-purple-500/25 to-indigo-500/20',
-];
+// Deterministic soft tint per source so placeholders vary but stay calm.
+const TINTS = ['bg-blue-50', 'bg-sky-50', 'bg-slate-100', 'bg-indigo-50', 'bg-cyan-50', 'bg-gray-100'];
 
 const hash = (s = '') => [...s].reduce((acc, c) => (c.charCodeAt(0) + ((acc << 5) - acc)) | 0, 0);
-const gradientFor = (text) => GRADIENTS[Math.abs(hash(text || 'qa')) % GRADIENTS.length];
+const tintFor = (text) => TINTS[Math.abs(hash(text || 'qa')) % TINTS.length];
 
-const ICONS = {
-  selenium: '🧪', cypress: '🌲', playwright: '🎭', automation: '🤖', testing: '🔬', postman: '🔌',
-  api: '🔌', performance: '⚡', security: '🔒', lambdatest: '🧪', browserstack: '🌐', applitools: '👁️',
-  katalon: '🔧', 'dev.to': '💻', reddit: '🗨️', medium: '✍️', google: '🔍', netflix: '🎬',
-  spotify: '🎵', uber: '🚗', linkedin: '💼', github: '🐙', qa: '✅',
-};
-const iconFor = (source = '') => {
-  const s = source.toLowerCase();
-  for (const [k, v] of Object.entries(ICONS)) if (s.includes(k)) return v;
-  return '📰';
-};
 
 export default function ArticleCard({ article, currentUser, onArticleUpdate, onBookmarkChange }) {
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -64,7 +46,7 @@ export default function ArticleCard({ article, currentUser, onArticleUpdate, onB
           }
         }}
         aria-label={localArticle.title}
-        className="group card overflow-hidden flex flex-col h-full cursor-pointer transition-all duration-200 hover:-translate-y-0.5 hover:shadow-lift hover:border-brand/40 focus-visible:ring-2 focus-visible:ring-brand/70"
+        className="group card overflow-hidden flex flex-col h-full cursor-pointer transition-all duration-200 hover:shadow-lift hover:border-line-strong focus-visible:ring-2 focus-visible:ring-brand/70"
       >
         {/* Media */}
         <div className="relative h-44 overflow-hidden bg-elevated">
@@ -75,16 +57,15 @@ export default function ArticleCard({ article, currentUser, onArticleUpdate, onB
               loading="lazy"
               referrerPolicy="no-referrer"
               onError={() => setImgFailed(true)}
-              className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-[1.04]"
+              className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-[1.02]"
             />
           ) : (
-            <div className={`h-full w-full bg-gradient-to-br ${gradientFor(source)} flex items-center justify-center`}>
-              <span className="text-5xl drop-shadow-lg transition-transform duration-300 group-hover:scale-110">
-                {iconFor(source)}
+            <div className={`h-full w-full ${tintFor(source)} flex items-center justify-center`}>
+              <span className="h-14 w-14 rounded-2xl bg-white border border-line shadow-sm flex items-center justify-center text-lg font-bold text-brand">
+                {getInitials(source)}
               </span>
             </div>
           )}
-          <div className="absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t from-surface/90 to-transparent pointer-events-none" />
 
           <a
             href={getArticleUrl(localArticle) || undefined}
@@ -92,7 +73,7 @@ export default function ArticleCard({ article, currentUser, onArticleUpdate, onB
             rel="noopener noreferrer"
             onClick={(e) => e.stopPropagation()}
             aria-label="Open original article in a new tab"
-            className="absolute top-3 right-3 inline-flex items-center gap-1.5 rounded-lg bg-canvas/80 backdrop-blur px-2.5 py-1.5 text-xs font-semibold text-fg border border-white/10 transition-all hover:bg-brand hover:border-brand sm:opacity-0 sm:translate-y-1 sm:group-hover:opacity-100 sm:group-hover:translate-y-0 sm:group-focus-within:opacity-100 sm:group-focus-within:translate-y-0"
+            className="absolute top-3 right-3 inline-flex items-center gap-1.5 rounded-lg bg-surface/95 px-2.5 py-1.5 text-xs font-semibold text-fg border border-line shadow-sm transition-all hover:bg-brand hover:border-brand hover:text-white sm:opacity-0 sm:translate-y-1 sm:group-hover:opacity-100 sm:group-hover:translate-y-0 sm:group-focus-within:opacity-100 sm:group-focus-within:translate-y-0"
           >
             Read <ArrowUpRight size={14} />
           </a>
@@ -119,7 +100,7 @@ export default function ArticleCard({ article, currentUser, onArticleUpdate, onB
             )}
           </div>
 
-          <h3 className="text-[15px] font-semibold leading-snug text-fg line-clamp-2 mb-2 group-hover:text-brand-soft transition-colors">
+          <h3 className="text-[15px] font-semibold leading-snug text-fg line-clamp-2 mb-2 group-hover:text-brand transition-colors">
             {localArticle.title}
           </h3>
 
@@ -131,7 +112,7 @@ export default function ArticleCard({ article, currentUser, onArticleUpdate, onB
             <div className="flex items-center gap-1 text-xs text-muted">
               <span
                 className={`inline-flex items-center gap-1 rounded-md px-2 py-1 ${
-                  net > 0 ? 'text-emerald-400 bg-emerald-500/10' : 'bg-elevated'
+                  net > 0 ? 'text-brand bg-brand-tint' : 'bg-elevated'
                 }`}
                 title={`${localArticle.upvotes || 0} upvotes · ${localArticle.downvotes || 0} downvotes`}
               >

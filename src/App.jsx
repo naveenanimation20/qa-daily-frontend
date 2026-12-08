@@ -374,7 +374,7 @@ function App() {
 
             {error && articles.length === 0 && !loading ? (
               <EmptyState
-                icon="⚠️"
+                icon="alert"
                 title="Something went wrong"
                 description={error}
                 action={
@@ -391,7 +391,7 @@ function App() {
               </div>
             ) : articles.length === 0 ? (
               <EmptyState
-                icon="🔍"
+                icon="search"
                 title="No articles found"
                 description={
                   searchQuery
@@ -434,7 +434,7 @@ function App() {
                 )}
 
                 {!hasMore && !loadingMore && !error && (
-                  <p className="text-center text-sm text-subtle py-10">You’re all caught up ✨</p>
+                  <p className="text-center text-sm text-subtle py-10">You’re all caught up</p>
                 )}
               </>
             )}
