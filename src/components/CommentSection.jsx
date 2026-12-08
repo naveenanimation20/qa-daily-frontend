@@ -1,172 +1,136 @@
-import { useState, useEffect, useRef } from 'react';
-import { ChevronDown } from 'lucide-react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { ChevronDown, Check } from 'lucide-react';
 import Comment from './Comment';
+import Avatar from './ui/Avatar';
+import Spinner from './ui/Spinner';
 import api from '../services/api';
+import toast from '../utils/toast';
+import useClickOutside from '../hooks/useClickOutside';
 
-export default function CommentSection({ 
-  articleId, 
-  currentUser, 
-  commentCount = 0,
-  onCommentCountChange
-}) {
+const MAX_CHARS = 1000;
+const SORT_OPTIONS = [
+  { value: 'newest', label: 'Newest' },
+  { value: 'oldest', label: 'Oldest' },
+  { value: 'top', label: 'Top' },
+];
+
+const asArray = (res) => (Array.isArray(res) ? res : res?.comments || []);
+
+export default function CommentSection({ articleId, currentUser, commentCount = 0, onCommentCountChange }) {
   const [comments, setComments] = useState([]);
   const [newComment, setNewComment] = useState('');
   const [loading, setLoading] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [sortBy, setSortBy] = useState('newest');
   const [showSortMenu, setShowSortMenu] = useState(false);
+  const [focused, setFocused] = useState(false);
   const textareaRef = useRef(null);
+  const sortRef = useRef(null);
 
-  const MAX_CHARS = 1000;
+  const closeSort = useCallback(() => setShowSortMenu(false), []);
+  useClickOutside(sortRef, closeSort, showSortMenu);
+
   const charsLeft = MAX_CHARS - newComment.length;
 
-  // Auto-resize textarea
   useEffect(() => {
-    if (textareaRef.current) {
-      textareaRef.current.style.height = 'auto';
-      textareaRef.current.style.height = textareaRef.current.scrollHeight + 'px';
-    }
+    const el = textareaRef.current;
+    if (!el) return;
+    el.style.height = 'auto';
+    el.style.height = `${el.scrollHeight}px`;
   }, [newComment]);
 
   useEffect(() => {
-    loadComments();
+    let cancelled = false;
+    setLoading(true);
+    api
+      .getComments(articleId, sortBy)
+      .then((res) => !cancelled && setComments(asArray(res)))
+      .catch(() => !cancelled && setComments([]))
+      .finally(() => !cancelled && setLoading(false));
+    return () => {
+      cancelled = true;
+    };
   }, [articleId, sortBy]);
 
-  const loadComments = async () => {
-    setLoading(true);
-    try {
-      const response = await api.getComments(articleId, sortBy);
-      setComments(response);
-    } catch (error) {
-      console.error('Error loading comments:', error);
-    } finally {
-      setLoading(false);
-    }
-  };
+  const bumpCount = (delta) => onCommentCountChange?.((c) => c + delta);
 
-  const handleSubmitComment = async () => {
-    if (!newComment.trim()) {
-      return;
-    }
-
+  const handleSubmitComment = async (e) => {
+    e?.preventDefault();
+    const content = newComment.trim();
+    if (!content || charsLeft < 0) return;
     if (!currentUser) {
-      alert('Please log in to comment');
+      toast.info('Log in to join the discussion');
       return;
     }
-
     setSubmitting(true);
-    
     try {
-      const response = await api.createComment(articleId, newComment);
-      setComments([response, ...comments]);
+      const created = await api.createComment(articleId, content);
+      setComments((prev) => [created, ...prev]);
       setNewComment('');
-      
-      if (onCommentCountChange) {
-        onCommentCountChange(comments.length + 1);
-      }
-    } catch (error) {
-      console.error('Error posting comment:', error);
-      alert('Failed to post comment. Please try again.');
+      setFocused(false);
+      bumpCount(1);
+    } catch {
+      toast.error('Failed to post comment. Please try again.');
     } finally {
       setSubmitting(false);
     }
   };
 
   const handleReply = async (parentId, content) => {
-    try {
-      await api.createComment(articleId, content, parentId);
-      // DON'T reload all comments - let the Comment component handle fetching its own replies
-      // This prevents losing state and causing UI flicker
-    } catch (error) {
-      console.error('Error submitting reply:', error);
-      throw error;
-    }
+    await api.createComment(articleId, content, parentId);
+    bumpCount(1);
   };
 
-  const handleVote = async (commentId, voteType) => {
-    try {
-      await api.voteOnComment(commentId, voteType);
-      loadComments();
-    } catch (error) {
-      console.error('Error voting on comment:', error);
-      throw error;
-    }
+  // Votes are optimistic in <Comment/>; just persist here (no full reload).
+  const handleVote = (commentId, voteType) => api.voteOnComment(commentId, voteType);
+
+  const handleEdit = (commentId, content) => api.editComment(commentId, content);
+
+  const handleDeleteTopLevel = async (commentId) => {
+    await api.deleteComment(commentId);
+    setComments((prev) => prev.filter((c) => c.id !== commentId));
+    bumpCount(-1);
   };
 
-  const handleEdit = async (commentId, content) => {
-    try {
-      await api.editComment(commentId, content);
-      loadComments();
-    } catch (error) {
-      console.error('Error editing comment:', error);
-      throw error;
-    }
+  const handleDeleteReply = async (commentId) => {
+    await api.deleteComment(commentId);
+    bumpCount(-1);
   };
 
-  const handleDelete = async (commentId) => {
-    try {
-      await api.deleteComment(commentId);
-      setComments(comments.filter(c => c.id !== commentId));
-      
-      if (onCommentCountChange) {
-        onCommentCountChange(comments.length - 1);
-      }
-    } catch (error) {
-      console.error('Error deleting comment:', error);
-      alert('Failed to delete comment. Please try again.');
-    }
-  };
-
-  const sortOptions = [
-    { value: 'newest', label: 'Newest first' },
-    { value: 'oldest', label: 'Oldest first' },
-    { value: 'top', label: 'Most upvoted' }
-  ];
-
-  const getUserInitials = (name) => {
-    if (!name) return '?';
-    return name
-      .split(' ')
-      .map(n => n[0])
-      .join('')
-      .toUpperCase()
-      .substring(0, 2);
-  };
+  const expanded = focused || newComment.length > 0;
 
   return (
-    <div className="mt-6">
-      {/* Header with comment count and sort */}
-      <div className="flex items-center justify-between mb-6">
-        <h3 className="text-lg font-semibold text-[#E1E7EF]">
-          Comments ({commentCount})
+    <section className="mt-6" aria-label="Comments">
+      <div className="flex items-center justify-between mb-5">
+        <h3 className="text-base font-semibold text-fg">
+          Discussion <span className="text-muted font-normal">({commentCount})</span>
         </h3>
-        
-        {/* Sort dropdown */}
-        <div className="relative">
+
+        <div className="relative" ref={sortRef}>
           <button
-            onClick={() => setShowSortMenu(!showSortMenu)}
-            className="flex items-center gap-2 px-3 py-1.5 bg-[#1C2128] text-[#7D8590] text-sm rounded-lg hover:bg-[#21262D] transition-colors"
+            onClick={() => setShowSortMenu((v) => !v)}
+            aria-haspopup="menu"
+            aria-expanded={showSortMenu}
+            className="btn-ghost btn-sm"
           >
-            <span>{sortOptions.find(opt => opt.value === sortBy)?.label}</span>
-            <ChevronDown size={16} />
+            {SORT_OPTIONS.find((o) => o.value === sortBy)?.label}
+            <ChevronDown size={14} className={`transition-transform ${showSortMenu ? 'rotate-180' : ''}`} />
           </button>
-          
           {showSortMenu && (
-            <div className="absolute right-0 mt-2 bg-[#1C2128] border border-[#30363D] rounded-lg shadow-lg py-1 z-10 min-w-[160px]">
-              {sortOptions.map((option) => (
+            <div className="menu right-0 mt-1" role="menu">
+              {SORT_OPTIONS.map((o) => (
                 <button
-                  key={option.value}
+                  key={o.value}
+                  role="menuitemradio"
+                  aria-checked={sortBy === o.value}
                   onClick={() => {
-                    setSortBy(option.value);
+                    setSortBy(o.value);
                     setShowSortMenu(false);
                   }}
-                  className={`w-full text-left px-3 py-2 text-sm transition-colors ${
-                    sortBy === option.value
-                      ? 'bg-[#667eea]/10 text-[#667eea]'
-                      : 'text-[#E1E7EF] hover:bg-[#21262D]'
-                  }`}
+                  className="menu-item justify-between"
                 >
-                  {option.label}
+                  {o.label}
+                  {sortBy === o.value && <Check size={14} className="text-brand-soft" />}
                 </button>
               ))}
             </div>
@@ -174,66 +138,65 @@ export default function CommentSection({
         </div>
       </div>
 
-      {/* New comment box */}
-      <div className="mb-6">
-        <div className="flex gap-3">
-          {/* User avatar */}
-          <div className="flex-shrink-0">
-            {currentUser?.avatar ? (
-              <img 
-                src={currentUser.avatar} 
-                alt={currentUser.name}
-                className="w-10 h-10 rounded-full"
-              />
-            ) : (
-              <div className="w-10 h-10 rounded-full bg-[#667eea] flex items-center justify-center text-white text-sm font-bold">
-                {getUserInitials(currentUser?.name)}
-              </div>
-            )}
-          </div>
-
-          {/* Input */}
-          <div className="flex-1">
-            <textarea
-              ref={textareaRef}
-              value={newComment}
-              onChange={(e) => setNewComment(e.target.value)}
-              placeholder="Share your thoughts..."
-              className="w-full bg-[#1C2128] border border-[#30363D] rounded-lg p-3 text-[#E1E7EF] text-sm resize-none focus:outline-none focus:border-[#667eea] transition-colors overflow-hidden"
-              style={{ minHeight: '80px' }}
-            />
-            {/* Character counter */}
-            <div className="flex justify-between items-center mt-2">
-              <span className={`text-xs ${
-                charsLeft < 0 ? 'text-red-400' : 
-                charsLeft < 100 ? 'text-yellow-400' : 
-                'text-[#7D8590]'
-              }`}>
-                {charsLeft >= 0 ? `${charsLeft} characters left` : `${Math.abs(charsLeft)} characters over limit`}
-              </span>
-              <button
-                onClick={handleSubmitComment}
-                disabled={!newComment.trim() || submitting || charsLeft < 0}
-                className="px-4 py-2 bg-[#667eea] text-white text-sm font-medium rounded-lg hover:bg-[#5568d3] disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+      {/* Composer */}
+      <form onSubmit={handleSubmitComment} className="flex gap-3 mb-6">
+        <Avatar src={currentUser?.profile_image || currentUser?.avatar} name={currentUser?.name} size="md" />
+        <div className="flex-1 min-w-0">
+          <textarea
+            ref={textareaRef}
+            value={newComment}
+            onChange={(e) => setNewComment(e.target.value)}
+            onFocus={() => setFocused(true)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) handleSubmitComment(e);
+            }}
+            placeholder={currentUser ? 'Share your thoughts…' : 'Log in to comment'}
+            disabled={!currentUser}
+            rows={1}
+            aria-label="Write a comment"
+            className={`input resize-none overflow-hidden ${expanded ? 'min-h-[88px]' : 'min-h-[46px]'}`}
+          />
+          {expanded && (
+            <div className="flex items-center justify-between mt-2 gap-3 animate-fade-in">
+              <span
+                className={`text-xs ${charsLeft < 0 ? 'text-red-400' : charsLeft < 100 ? 'text-amber-400' : 'text-subtle'}`}
               >
-                {submitting ? 'Posting...' : 'Post Comment'}
-              </button>
+                {charsLeft >= 0 ? `${charsLeft} left · ⌘/Ctrl+Enter to post` : `${-charsLeft} over limit`}
+              </span>
+              <div className="flex gap-2">
+                <button
+                  type="button"
+                  className="btn-ghost btn-sm"
+                  onClick={() => {
+                    setNewComment('');
+                    setFocused(false);
+                  }}
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={!newComment.trim() || submitting || charsLeft < 0}
+                  className="btn-primary btn-sm"
+                >
+                  {submitting ? 'Posting…' : 'Comment'}
+                </button>
+              </div>
             </div>
-          </div>
+          )}
         </div>
-      </div>
+      </form>
 
-      {/* Comments list - THIS WAS MISSING! */}
       {loading ? (
         <div className="flex justify-center py-8">
-          <div className="animate-spin rounded-full h-8 w-8 border-t-2 border-b-2 border-[#667eea]"></div>
+          <Spinner size={24} />
         </div>
       ) : comments.length === 0 ? (
-        <div className="text-center py-8">
-          <p className="text-[#7D8590] text-sm">No comments yet. Be the first to comment!</p>
+        <div className="text-center py-8 rounded-xl border border-dashed border-line">
+          <p className="text-sm text-muted">No comments yet — start the conversation.</p>
         </div>
       ) : (
-        <div className="space-y-1">
+        <div className="divide-y divide-line/60">
           {comments.map((comment) => (
             <Comment
               key={comment.id}
@@ -242,12 +205,13 @@ export default function CommentSection({
               onReply={handleReply}
               onVote={handleVote}
               onEdit={handleEdit}
-              onDelete={handleDelete}
+              onDelete={handleDeleteTopLevel}
+              onDeleteReply={handleDeleteReply}
               depth={0}
             />
           ))}
         </div>
       )}
-    </div>
+    </section>
   );
 }

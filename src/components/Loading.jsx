@@ -1,9 +1,11 @@
-export default function Loading() {
+import Spinner from './ui/Spinner';
+
+export default function Loading({ label = 'Loading…', fullScreen = true }) {
   return (
-    <div className="flex items-center justify-center min-h-screen">
-      <div className="text-center">
-        <div className="inline-block animate-spin rounded-full h-12 w-12 border-b-2 border-primary"></div>
-        <p className="mt-4 text-gray-400">Loading QA content...</p>
+    <div className={`flex items-center justify-center ${fullScreen ? 'min-h-screen' : 'py-16'}`}>
+      <div className="flex flex-col items-center gap-4">
+        <Spinner size={36} className="border-[3px]" />
+        <p className="text-sm text-muted">{label}</p>
       </div>
     </div>
   );

@@ -1,450 +1,350 @@
-import { useState, useEffect, useRef } from 'react';
-import { ChevronUp, ChevronDown, MessageSquare, MoreHorizontal } from 'lucide-react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { ArrowBigUp, ArrowBigDown, MessageSquare, MoreHorizontal, Pencil, Trash2, ChevronDown, ChevronRight } from 'lucide-react';
+import Avatar from './ui/Avatar';
 import api from '../services/api';
+import toast from '../utils/toast';
+import { timeAgo } from '../utils/format';
+import useClickOutside from '../hooks/useClickOutside';
 
-function getTimeAgo(date) {
-  const seconds = Math.floor((new Date() - new Date(date)) / 1000);
-  
-  const intervals = [
-    { label: 'y', seconds: 31536000 },
-    { label: 'mo', seconds: 2592000 },
-    { label: 'w', seconds: 604800 },
-    { label: 'd', seconds: 86400 },
-    { label: 'h', seconds: 3600 },
-    { label: 'm', seconds: 60 }
-  ];
-  
-  for (const interval of intervals) {
-    const count = Math.floor(seconds / interval.seconds);
-    if (count >= 1) {
-      return `${count}${interval.label}`;
-    }
-  }
-  
-  return 'now';
+const MAX_CHARS = 1000;
+const asArray = (res) => (Array.isArray(res) ? res : res?.replies || res?.comments || []);
+
+function AutoTextarea({ value, onChange, placeholder, onSubmit, autoFocus }) {
+  const ref = useRef(null);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    el.style.height = 'auto';
+    el.style.height = `${el.scrollHeight}px`;
+  }, [value]);
+  return (
+    <textarea
+      ref={ref}
+      value={value}
+      onChange={(e) => onChange(e.target.value)}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) onSubmit?.();
+      }}
+      placeholder={placeholder}
+      autoFocus={autoFocus}
+      rows={2}
+      className="input resize-none overflow-hidden min-h-[72px]"
+    />
+  );
 }
 
-function getUserInitials(name) {
-  if (!name) return '?';
-  return name
-    .split(' ')
-    .map(n => n[0])
-    .join('')
-    .toUpperCase()
-    .substring(0, 2);
+function CharCount({ left }) {
+  return (
+    <span className={`text-xs ${left < 0 ? 'text-red-400' : left < 100 ? 'text-amber-400' : 'text-subtle'}`}>
+      {left >= 0 ? `${left} left` : `${-left} over limit`}
+    </span>
+  );
 }
 
-export default function Comment({ 
-  comment, 
-  currentUser, 
-  onReply, 
-  onVote, 
-  onEdit, 
-  onDelete,
-  depth = 0 
-}) {
+export default function Comment({ comment, currentUser, onReply, onVote, onEdit, onDelete, onDeleteReply, depth = 0 }) {
+  const [content, setContent] = useState(comment.content);
+  const [isEdited, setIsEdited] = useState(!!comment.isEdited);
   const [showReplyBox, setShowReplyBox] = useState(false);
   const [replyContent, setReplyContent] = useState('');
+  const [submittingReply, setSubmittingReply] = useState(false);
   const [showReplies, setShowReplies] = useState(false);
   const [replies, setReplies] = useState([]);
   const [loadingReplies, setLoadingReplies] = useState(false);
-  const [userVote, setUserVote] = useState(null);
+  const [replyCount, setReplyCount] = useState(comment.replyCount || 0);
+  const [userVote, setUserVote] = useState(comment.userVote || null);
   const [upvotes, setUpvotes] = useState(comment.upvotes || 0);
   const [downvotes, setDownvotes] = useState(comment.downvotes || 0);
+  const [voting, setVoting] = useState(false);
   const [showMenu, setShowMenu] = useState(false);
   const [isEditing, setIsEditing] = useState(false);
   const [editContent, setEditContent] = useState(comment.content);
-  const [localReplyCount, setLocalReplyCount] = useState(comment.replyCount || 0);
-  
-  const replyTextareaRef = useRef(null);
-  const editTextareaRef = useRef(null);
+  const menuRef = useRef(null);
 
-  const MAX_CHARS = 1000;
-  const replyCharsLeft = MAX_CHARS - replyContent.length;
-  const editCharsLeft = MAX_CHARS - editContent.length;
+  const closeMenu = useCallback(() => setShowMenu(false), []);
+  useClickOutside(menuRef, closeMenu, showMenu);
 
-  const isOwner = currentUser?.id === comment.userId;
+  const isOwner = currentUser?.id != null && String(currentUser.id) === String(comment.userId);
   const netVotes = upvotes - downvotes;
 
-  // Auto-expand replies on mount if there are any
-  useEffect(() => {
-    console.log(`🚀 Component mounted for comment ${comment.id}, replyCount: ${comment.replyCount}, depth: ${depth}`);
-    if (comment.replyCount > 0 && depth < 3) { // Auto-expand up to 3 levels deep
-      console.log(`🔓 Auto-expanding replies for comment ${comment.id} (has ${comment.replyCount} replies)`);
-      loadReplies();
-    }
-  }, []); // Empty array - truly run only once on mount
-
-  // Auto-resize reply textarea
-  useEffect(() => {
-    if (replyTextareaRef.current && showReplyBox) {
-      replyTextareaRef.current.style.height = 'auto';
-      replyTextareaRef.current.style.height = replyTextareaRef.current.scrollHeight + 'px';
-    }
-  }, [replyContent, showReplyBox]);
-
-  // Auto-resize edit textarea
-  useEffect(() => {
-    if (editTextareaRef.current && isEditing) {
-      editTextareaRef.current.style.height = 'auto';
-      editTextareaRef.current.style.height = editTextareaRef.current.scrollHeight + 'px';
-    }
-  }, [editContent, isEditing]);
-
-  const handleVote = async (type) => {
-    const newVoteType = userVote === type ? null : type;
-    
-    let newUpvotes = upvotes;
-    let newDownvotes = downvotes;
-
-    if (userVote === 'upvote') newUpvotes--;
-    if (userVote === 'downvote') newDownvotes--;
-    if (newVoteType === 'upvote') newUpvotes++;
-    if (newVoteType === 'downvote') newDownvotes++;
-
-    setUpvotes(newUpvotes);
-    setDownvotes(newDownvotes);
-    setUserVote(newVoteType);
-
-    if (onVote) {
-      await onVote(comment.id, newVoteType);
-    }
-  };
-
-  const loadReplies = async () => {
-    if (showReplies) {
-      // Just toggle to hide
-      console.log(`👁️ Hiding replies for comment ${comment.id}`);
-      setShowReplies(false);
-      return;
-    }
-    
-    console.log(`🔍 Loading replies for comment ${comment.id}, current localReplyCount: ${localReplyCount}, comment.replyCount: ${comment.replyCount}`);
-    
-    // Always fetch fresh data when showing
+  const fetchReplies = useCallback(async () => {
     setLoadingReplies(true);
     try {
-      const response = await api.getCommentReplies(comment.id);
-      console.log(`✅ API returned ${response?.length || 0} replies for comment ${comment.id}`);
-      console.log(`📦 Full API response:`, JSON.stringify(response, null, 2));
-      setReplies(response);
+      const list = asArray(await api.getCommentReplies(comment.id));
+      setReplies(list);
+      setReplyCount(list.length);
       setShowReplies(true);
-      setLocalReplyCount(response.length);
-    } catch (error) {
-      console.error('❌ Error loading replies:', error);
+    } catch {
+      toast.error('Could not load replies');
     } finally {
       setLoadingReplies(false);
+    }
+  }, [comment.id]);
+
+  // Auto-expand the first couple of levels so threads are readable.
+  useEffect(() => {
+    if ((comment.replyCount || 0) > 0 && depth < 2) fetchReplies();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const toggleReplies = () => {
+    if (showReplies) setShowReplies(false);
+    else fetchReplies();
+  };
+
+  const handleVote = async (type) => {
+    if (!currentUser) {
+      toast.info('Log in to vote');
+      return;
+    }
+    if (voting) return;
+    const prev = { userVote, upvotes, downvotes };
+    const next = userVote === type ? null : type;
+    let up = upvotes;
+    let down = downvotes;
+    if (userVote === 'upvote') up -= 1;
+    if (userVote === 'downvote') down -= 1;
+    if (next === 'upvote') up += 1;
+    if (next === 'downvote') down += 1;
+    setUserVote(next);
+    setUpvotes(up);
+    setDownvotes(down);
+    setVoting(true);
+    try {
+      const res = await onVote?.(comment.id, next);
+      if (res && typeof res.upvotes === 'number') setUpvotes(res.upvotes);
+      if (res && typeof res.downvotes === 'number') setDownvotes(res.downvotes);
+    } catch {
+      setUserVote(prev.userVote);
+      setUpvotes(prev.upvotes);
+      setDownvotes(prev.downvotes);
+      toast.error('Vote failed. Please try again.');
+    } finally {
+      setVoting(false);
     }
   };
 
   const handleSubmitReply = async () => {
-    if (!replyContent.trim()) return;
-
-    const tempReplyContent = replyContent;
-    setReplyContent('');
-    
-    console.log(`📝 Submitting reply to comment ${comment.id}`);
-    
+    const text = replyContent.trim();
+    if (!text || text.length > MAX_CHARS || submittingReply) return;
+    setSubmittingReply(true);
     try {
-      await onReply(comment.id, tempReplyContent);
-      
-      console.log(`✅ Reply submitted successfully to comment ${comment.id}`);
-      
-      // Automatically show replies section if hidden
-      setShowReplies(true);
-      
-      // Small delay for backend processing
-      await new Promise(resolve => setTimeout(resolve, 300));
-      
-      // Reload all replies from API
-      console.log(`🔄 Reloading replies for comment ${comment.id}...`);
-      const response = await api.getCommentReplies(comment.id);
-      console.log(`✅ After posting, loaded ${response.length} replies:`, response);
-      setReplies(response);
-      setLocalReplyCount(response.length);
-      
-    } catch (error) {
-      console.error('Error submitting reply:', error);
-      setReplyContent(tempReplyContent);
+      await onReply(comment.id, text);
+      setReplyContent('');
+      setShowReplyBox(false);
+      await fetchReplies();
+    } catch {
+      toast.error('Failed to post reply. Please try again.');
+    } finally {
+      setSubmittingReply(false);
     }
   };
 
-  const handleEdit = async () => {
-    if (!editContent.trim() || editContent === comment.content) {
+  const handleSaveEdit = async () => {
+    const text = editContent.trim();
+    if (!text || text === content) {
       setIsEditing(false);
       return;
     }
-
     try {
-      await onEdit(comment.id, editContent);
-      comment.content = editContent;
-      comment.isEdited = true;
+      await onEdit(comment.id, text);
+      setContent(text);
+      setIsEdited(true);
       setIsEditing(false);
-    } catch (error) {
-      console.error('Error editing comment:', error);
-      setEditContent(comment.content);
+    } catch {
+      toast.error('Failed to save edit');
     }
   };
 
-  const handleDeleteReply = async (replyId) => {
+  const handleDelete = async () => {
+    setShowMenu(false);
+    if (!window.confirm('Delete this comment?')) return;
     try {
-      await onDelete(replyId);
-      const newReplies = replies.filter(r => r.id !== replyId);
-      setReplies(newReplies);
-      setLocalReplyCount(newReplies.length);
-    } catch (error) {
-      console.error('Error deleting reply:', error);
-      alert('Failed to delete comment. Please try again.');
+      await onDelete(comment.id);
+    } catch {
+      toast.error('Failed to delete comment. Please try again.');
     }
   };
 
-  // Calculate indentation based on depth
-  const maxDepth = 4; // Maximum nesting levels for visual indent
-  const visualDepth = Math.min(depth, maxDepth);
+  const handleChildDeleted = async (replyId) => {
+    await onDeleteReply(replyId);
+    setReplies((prev) => prev.filter((r) => r.id !== replyId));
+    setReplyCount((c) => Math.max(0, c - 1));
+  };
+
+  const totalReplies = replyCount || replies.length;
 
   return (
-    <div className="relative">
-      {/* Left border for nested comments - YouTube style */}
-      {depth > 0 && (
-        <div 
-          className="absolute left-0 top-0 bottom-0 w-[2px] bg-[#30363D]"
-          style={{ left: '-12px' }}
-        />
-      )}
+    <div className={depth === 0 ? 'py-1' : depth <= 3 ? 'pl-3 sm:pl-5 border-l-2 border-line/70 ml-4 sm:ml-5' : ''}>
+      <div className="flex gap-3 py-3">
+        <Avatar src={comment.userAvatar} name={comment.userName} size={depth > 0 ? 'sm' : 'md'} />
 
-      <div 
-        className="relative"
-        style={{ 
-          marginLeft: depth > 0 ? '32px' : '0',
-        }}
-      >
-        <div className="flex gap-3 py-3">
-          {/* User avatar */}
-          <div className="flex-shrink-0">
-            {comment.userAvatar ? (
-              <img 
-                src={comment.userAvatar} 
-                alt={comment.userName}
-                className="w-10 h-10 rounded-full"
-              />
-            ) : (
-              <div className="w-10 h-10 rounded-full bg-[#667eea] flex items-center justify-center text-white text-sm font-bold">
-                {getUserInitials(comment.userName)}
+        <div className="flex-1 min-w-0">
+          <div className="flex items-center gap-2 mb-1 flex-wrap">
+            <span className="text-sm font-semibold text-fg">{comment.userName || 'Anonymous'}</span>
+            <span className="text-xs text-subtle">{timeAgo(comment.createdAt)}</span>
+            {isEdited && <span className="text-xs text-subtle">(edited)</span>}
+
+            {isOwner && !isEditing && (
+              <div className="relative ml-auto" ref={menuRef}>
+                <button
+                  onClick={() => setShowMenu((v) => !v)}
+                  className="icon-btn h-7 w-7"
+                  aria-label="Comment options"
+                  aria-haspopup="menu"
+                  aria-expanded={showMenu}
+                >
+                  <MoreHorizontal size={16} />
+                </button>
+                {showMenu && (
+                  <div className="menu right-0 mt-1 min-w-[140px]" role="menu">
+                    <button
+                      role="menuitem"
+                      className="menu-item"
+                      onClick={() => {
+                        setEditContent(content);
+                        setIsEditing(true);
+                        setShowMenu(false);
+                      }}
+                    >
+                      <Pencil size={14} /> Edit
+                    </button>
+                    <button role="menuitem" className="menu-item text-red-400" onClick={handleDelete}>
+                      <Trash2 size={14} /> Delete
+                    </button>
+                  </div>
+                )}
               </div>
             )}
           </div>
 
-          {/* Comment content */}
-          <div className="flex-1 min-w-0">
-            {/* Header */}
-            <div className="flex items-center gap-2 mb-1 flex-wrap">
-              <span className="text-[#E1E7EF] text-sm font-medium">
-                {comment.userName}
-              </span>
-              <span className="text-[#7D8590] text-xs">
-                {getTimeAgo(comment.createdAt)}
-              </span>
-              {comment.isEdited && (
-                <span className="text-[#7D8590] text-xs">(edited)</span>
-              )}
-              {isOwner && (
-                <div className="relative ml-auto">
-                  <button
-                    onClick={() => setShowMenu(!showMenu)}
-                    className="text-[#7D8590] hover:text-[#E1E7EF] p-1"
-                  >
-                    <MoreHorizontal size={16} />
+          {isEditing ? (
+            <div className="mb-2">
+              <AutoTextarea value={editContent} onChange={setEditContent} onSubmit={handleSaveEdit} autoFocus />
+              <div className="flex justify-between items-center mt-2">
+                <CharCount left={MAX_CHARS - editContent.length} />
+                <div className="flex gap-2">
+                  <button className="btn-ghost btn-sm" onClick={() => setIsEditing(false)}>
+                    Cancel
                   </button>
-                  {showMenu && (
-                    <div className="absolute right-0 mt-1 bg-[#1C2128] border border-[#30363D] rounded-lg shadow-lg py-1 z-10 min-w-[120px]">
-                      <button
-                        onClick={() => {
-                          setIsEditing(true);
-                          setShowMenu(false);
-                        }}
-                        className="w-full text-left px-3 py-1.5 text-sm text-[#E1E7EF] hover:bg-[#21262D]"
-                      >
-                        Edit
-                      </button>
-                      <button
-                        onClick={() => {
-                          if (confirm('Delete this comment?')) {
-                            onDelete(comment.id);
-                          }
-                          setShowMenu(false);
-                        }}
-                        className="w-full text-left px-3 py-1.5 text-sm text-red-400 hover:bg-[#21262D]"
-                      >
-                        Delete
-                      </button>
-                    </div>
-                  )}
+                  <button
+                    className="btn-primary btn-sm"
+                    onClick={handleSaveEdit}
+                    disabled={!editContent.trim() || editContent.trim() === content || editContent.length > MAX_CHARS}
+                  >
+                    Save
+                  </button>
                 </div>
-              )}
+              </div>
+            </div>
+          ) : (
+            <p className="text-sm text-fg/90 leading-relaxed whitespace-pre-wrap break-words mb-2">{content}</p>
+          )}
+
+          <div className="flex items-center gap-1 -ml-1.5">
+            <div className="flex items-center rounded-lg">
+              <button
+                onClick={() => handleVote('upvote')}
+                aria-label="Upvote"
+                aria-pressed={userVote === 'upvote'}
+                className={`p-1.5 rounded-md transition-colors ${
+                  userVote === 'upvote' ? 'text-emerald-400' : 'text-subtle hover:text-emerald-400 hover:bg-raised'
+                }`}
+              >
+                <ArrowBigUp size={16} fill={userVote === 'upvote' ? 'currentColor' : 'none'} />
+              </button>
+              <span
+                className={`text-xs font-semibold min-w-[18px] text-center tabular-nums ${
+                  netVotes > 0 ? 'text-emerald-400' : netVotes < 0 ? 'text-red-400' : 'text-muted'
+                }`}
+              >
+                {netVotes}
+              </span>
+              <button
+                onClick={() => handleVote('downvote')}
+                aria-label="Downvote"
+                aria-pressed={userVote === 'downvote'}
+                className={`p-1.5 rounded-md transition-colors ${
+                  userVote === 'downvote' ? 'text-red-400' : 'text-subtle hover:text-red-400 hover:bg-raised'
+                }`}
+              >
+                <ArrowBigDown size={16} fill={userVote === 'downvote' ? 'currentColor' : 'none'} />
+              </button>
             </div>
 
-            {/* Comment content or Edit box */}
-            {isEditing ? (
-              <div className="mb-2">
-                <textarea
-                  ref={editTextareaRef}
-                  value={editContent}
-                  onChange={(e) => setEditContent(e.target.value)}
-                  className="w-full bg-[#1C2128] border border-[#30363D] rounded-lg p-3 text-[#E1E7EF] text-sm resize-none focus:outline-none focus:border-[#667eea] overflow-hidden"
-                  style={{ minHeight: '80px' }}
-                  autoFocus
-                />
-                <div className="flex justify-between items-center mt-2">
-                  <span className={`text-xs ${
-                    editCharsLeft < 0 ? 'text-red-400' : 
-                    editCharsLeft < 100 ? 'text-yellow-400' : 
-                    'text-[#7D8590]'
-                  }`}>
-                    {editCharsLeft >= 0 ? `${editCharsLeft} characters left` : `${Math.abs(editCharsLeft)} characters over limit`}
-                  </span>
-                  <div className="flex gap-2">
-                    <button
-                      onClick={() => {
-                        setIsEditing(false);
-                        setEditContent(comment.content);
-                      }}
-                      className="px-3 py-1.5 text-[#7D8590] text-sm hover:text-[#E1E7EF] transition-colors"
-                    >
-                      Cancel
-                    </button>
-                    <button
-                      onClick={handleEdit}
-                      disabled={!editContent.trim() || editContent === comment.content || editCharsLeft < 0}
-                      className="px-3 py-1.5 bg-[#667eea] text-white text-sm rounded-lg hover:bg-[#5568d3] disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
-                    >
-                      Save
-                    </button>
-                  </div>
-                </div>
-              </div>
-            ) : (
-              <p className="text-[#E1E7EF] text-sm whitespace-pre-wrap mb-2">
-                {comment.content}
-              </p>
-            )}
-
-            {/* Actions */}
-            <div className="flex items-center gap-3">
-              {/* Vote buttons */}
-              <div className="flex items-center gap-1 bg-[#1C2128] rounded-lg px-2 py-1">
-                <button
-                  onClick={() => handleVote('upvote')}
-                  className={`p-0.5 rounded transition-colors ${
-                    userVote === 'upvote'
-                      ? 'text-[#667eea] bg-[#667eea]/10'
-                      : 'text-[#7D8590] hover:text-[#667eea]'
-                  }`}
-                >
-                  <ChevronUp size={14} />
-                </button>
-                <span className={`text-xs font-medium min-w-[20px] text-center ${
-                  netVotes > 0 ? 'text-[#667eea]' : 
-                  netVotes < 0 ? 'text-red-400' : 
-                  'text-[#7D8590]'
-                }`}>
-                  {netVotes}
-                </span>
-                <button
-                  onClick={() => handleVote('downvote')}
-                  className={`p-0.5 rounded transition-colors ${
-                    userVote === 'downvote'
-                      ? 'text-red-400 bg-red-400/10'
-                      : 'text-[#7D8590] hover:text-red-400'
-                  }`}
-                >
-                  <ChevronDown size={14} />
-                </button>
-              </div>
-
-              {/* Reply button */}
+            {currentUser && (
               <button
-                onClick={() => setShowReplyBox(!showReplyBox)}
-                className="text-[#7D8590] hover:text-[#667eea] text-xs flex items-center gap-1"
+                onClick={() => setShowReplyBox((v) => !v)}
+                className="inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-xs font-medium text-muted hover:text-fg hover:bg-raised transition-colors"
               >
                 <MessageSquare size={14} />
-                {showReplyBox ? 'Close Reply' : 'Reply'}
+                Reply
               </button>
+            )}
 
-              {/* Show/hide replies button */}
-              {(localReplyCount > 0 || replies.length > 0) && (
-                <button
-                  onClick={loadReplies}
-                  disabled={loadingReplies}
-                  className="text-[#667eea] hover:text-[#5568d3] text-xs font-medium disabled:opacity-50 flex items-center gap-1"
-                >
-                  {loadingReplies ? 'Loading...' : 
-                   showReplies ? '▼ Hide' : '▶'} {localReplyCount || replies.length} {(localReplyCount || replies.length) === 1 ? 'reply' : 'replies'}
-                </button>
-              )}
-            </div>
-
-            {/* Reply box */}
-            {showReplyBox && (
-              <div className="mt-3">
-                <textarea
-                  ref={replyTextareaRef}
-                  value={replyContent}
-                  onChange={(e) => setReplyContent(e.target.value)}
-                  placeholder="Write a reply... (Box stays open for multiple replies)"
-                  className="w-full bg-[#1C2128] border border-[#30363D] rounded-lg p-3 text-[#E1E7EF] text-sm resize-none focus:outline-none focus:border-[#667eea] overflow-hidden"
-                  style={{ minHeight: '80px' }}
-                  autoFocus
-                />
-                <div className="flex justify-between items-center mt-2">
-                  <span className={`text-xs ${
-                    replyCharsLeft < 0 ? 'text-red-400' : 
-                    replyCharsLeft < 100 ? 'text-yellow-400' : 
-                    'text-[#7D8590]'
-                  }`}>
-                    {replyCharsLeft >= 0 ? `${replyCharsLeft} characters left` : `${Math.abs(replyCharsLeft)} characters over limit`}
-                  </span>
-                  <div className="flex gap-2">
-                    <button
-                      onClick={() => {
-                        setShowReplyBox(false);
-                        setReplyContent('');
-                      }}
-                      className="px-3 py-1.5 text-[#7D8590] text-sm hover:text-[#E1E7EF] transition-colors"
-                    >
-                      Close
-                    </button>
-                    <button
-                      onClick={handleSubmitReply}
-                      disabled={!replyContent.trim() || replyCharsLeft < 0}
-                      className="px-3 py-1.5 bg-[#667eea] text-white text-sm rounded-lg hover:bg-[#5568d3] disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
-                    >
-                      Post Reply
-                    </button>
-                  </div>
-                </div>
-              </div>
+            {totalReplies > 0 && (
+              <button
+                onClick={toggleReplies}
+                disabled={loadingReplies}
+                className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-semibold text-brand-soft hover:bg-brand/10 transition-colors disabled:opacity-50"
+              >
+                {showReplies ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
+                {loadingReplies ? 'Loading…' : `${totalReplies} ${totalReplies === 1 ? 'reply' : 'replies'}`}
+              </button>
             )}
           </div>
-        </div>
 
-        {/* Nested replies - Auto-expanded with visual nesting */}
-        {showReplies && replies.length > 0 && (
-          <div className="relative">
-            {replies.map((reply) => (
-              <Comment
-                key={reply.id}
-                comment={reply}
-                currentUser={currentUser}
-                onReply={onReply}
-                onVote={onVote}
-                onEdit={onEdit}
-                onDelete={handleDeleteReply}
-                depth={depth + 1}
+          {showReplyBox && (
+            <div className="mt-3 animate-fade-in">
+              <AutoTextarea
+                value={replyContent}
+                onChange={setReplyContent}
+                onSubmit={handleSubmitReply}
+                placeholder={`Reply to ${comment.userName || 'comment'}…`}
+                autoFocus
               />
-            ))}
-          </div>
-        )}
+              <div className="flex justify-between items-center mt-2">
+                <CharCount left={MAX_CHARS - replyContent.length} />
+                <div className="flex gap-2">
+                  <button
+                    className="btn-ghost btn-sm"
+                    onClick={() => {
+                      setShowReplyBox(false);
+                      setReplyContent('');
+                    }}
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    className="btn-primary btn-sm"
+                    onClick={handleSubmitReply}
+                    disabled={!replyContent.trim() || replyContent.length > MAX_CHARS || submittingReply}
+                  >
+                    {submittingReply ? 'Posting…' : 'Reply'}
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
+        </div>
       </div>
+
+      {showReplies && replies.length > 0 && (
+        <div>
+          {replies.map((reply) => (
+            <Comment
+              key={reply.id}
+              comment={reply}
+              currentUser={currentUser}
+              onReply={onReply}
+              onVote={onVote}
+              onEdit={onEdit}
+              onDelete={handleChildDeleted}
+              onDeleteReply={onDeleteReply}
+              depth={depth + 1}
+            />
+          ))}
+        </div>
+      )}
     </div>
   );
 }

@@ -1,344 +1,232 @@
-import React, { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { AlertCircle, ChevronDown, Sparkles, Send } from 'lucide-react';
+import Modal from './ui/Modal';
+import api from '../services/api';
 
-// Proper testing categories
 const TESTING_CATEGORIES = [
-  { id: 'automation', label: 'Test Automation', icon: '🤖' },
-  { id: 'best-practices', label: 'Best Practices', icon: '💡' },
-  { id: 'performance', label: 'Performance Testing', icon: '🚀' },
-  { id: 'security', label: 'Security Testing', icon: '🔒' },
-  { id: 'api-testing', label: 'API Testing', icon: '🔌' },
-  { id: 'mobile', label: 'Mobile Testing', icon: '📱' },
-  { id: 'community', label: 'Community & News', icon: '👥' }
+  { id: 'automation', label: 'Test Automation' },
+  { id: 'best-practices', label: 'Best Practices' },
+  { id: 'performance', label: 'Performance Testing' },
+  { id: 'security', label: 'Security Testing' },
+  { id: 'api-testing', label: 'API Testing' },
+  { id: 'ai-testing', label: 'AI in Testing' },
+  { id: 'mobile', label: 'Mobile Testing' },
+  { id: 'community', label: 'Community & News' },
 ];
 
-export default function SubmitArticle({ isOpen, onClose, onSuccess }) {
-  const [formData, setFormData] = useState({
-    name: '',           // REQUIRED - Full Name
-    email: '',          // REQUIRED - Email
-    link: '',           // REQUIRED - URL
-    category: 'automation',  // REQUIRED - Category
-    title: '',          // OPTIONAL - Auto-detected
-    description: '',    // OPTIONAL - Auto-detected
-    image: ''           // OPTIONAL - Auto-detected
-  });
+const MAX_DESC = 10000;
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+const emptyForm = (user) => ({
+  name: user?.name || '',
+  email: user?.email || '',
+  link: '',
+  category: 'automation',
+  title: '',
+  description: '',
+  image: '',
+});
+
+const isHttpUrl = (value) => {
+  try {
+    const u = new URL(value);
+    return u.protocol === 'http:' || u.protocol === 'https:';
+  } catch {
+    return false;
+  }
+};
+
+export default function SubmitArticle({ isOpen, onClose, onSuccess, currentUser }) {
+  const [formData, setFormData] = useState(() => emptyForm(currentUser));
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
-  const [charCount, setCharCount] = useState(0);
+  const [showOptional, setShowOptional] = useState(false);
 
-  if (!isOpen) return null;
+  // Fresh form (prefilled with the user's details) every time the modal opens.
+  useEffect(() => {
+    if (isOpen) {
+      setFormData(emptyForm(currentUser));
+      setError('');
+      setShowOptional(false);
+    }
+  }, [isOpen, currentUser]);
+
+  const handleChange = (e) => {
+    const { name, value } = e.target;
+    setFormData((prev) => ({ ...prev, [name]: value }));
+    if (error) setError('');
+  };
+
+  const validate = () => {
+    if (!formData.name.trim()) return 'Full name is required';
+    if (!EMAIL_RE.test(formData.email.trim())) return 'Please enter a valid email address';
+    if (!formData.link.trim()) return 'Article URL is required';
+    if (!isHttpUrl(formData.link.trim())) return 'Please enter a valid URL starting with http:// or https://';
+    if (formData.description.length > MAX_DESC) return 'Description cannot exceed 10,000 characters';
+    if (formData.image.trim() && !isHttpUrl(formData.image.trim())) return 'Please enter a valid image URL';
+    return '';
+  };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    setError('');
-
-    // ✅ VALIDATE MANDATORY FIELDS
-    if (!formData.name.trim()) {
-      setError('Full name is required');
+    const problem = validate();
+    if (problem) {
+      setError(problem);
       return;
     }
-
-    if (!formData.email.trim()) {
-      setError('Email is required');
-      return;
-    }
-
-    if (!formData.email.includes('@') || !formData.email.includes('.')) {
-      setError('Please enter a valid email address');
-      return;
-    }
-
-    if (!formData.link.trim()) {
-      setError('Article URL is required');
-      return;
-    }
-
-    // Validate URL format
-    try {
-      new URL(formData.link);
-    } catch {
-      setError('Please enter a valid URL');
-      return;
-    }
-
-    if (!formData.category) {
-      setError('Category is required');
-      return;
-    }
-
-    // Validate optional fields if provided
-    if (formData.description && formData.description.length > 10000) {
-      setError('Description cannot exceed 10,000 characters');
-      return;
-    }
-
-    if (formData.image && formData.image.trim()) {
-      try {
-        new URL(formData.image);
-      } catch {
-        setError('Please enter a valid image URL');
-        return;
-      }
-    }
-
     setLoading(true);
-
+    setError('');
     try {
-      const token = localStorage.getItem('token');
-      
-      const response = await fetch('https://qa-daily-backend-production-95b9.up.railway.app/api/articles/submit', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${token}`
-        },
-        body: JSON.stringify({
-          url: formData.link,           // REQUIRED
-          category: formData.category,   // REQUIRED
-          submitted_by: formData.email,  // REQUIRED
-          submitter_name: formData.name, // REQUIRED
-          title: formData.title || undefined,        // OPTIONAL
-          description: formData.description || undefined,  // OPTIONAL
-          image_url: formData.image || undefined,    // OPTIONAL
-          source: 'User Submission'
-        })
+      await api.submitArticle({
+        url: formData.link.trim(),
+        category: formData.category,
+        submitted_by: formData.email.trim(),
+        submitter_name: formData.name.trim(),
+        title: formData.title.trim() || undefined,
+        description: formData.description.trim() || undefined,
+        image_url: formData.image.trim() || undefined,
+        source: 'User Submission',
       });
-
-      const data = await response.json();
-
-      if (!response.ok) {
-        throw new Error(data.error || 'Failed to submit article');
-      }
-
-      // Success!
-      alert('✅ Article submitted for review! You\'ll receive an email when it\'s approved or rejected.');
-      onSuccess();
+      onSuccess?.();
       onClose();
-      
-      // Reset form
-      setFormData({
-        name: '',
-        email: '',
-        link: '',
-        category: 'automation',
-        title: '',
-        description: '',
-        image: ''
-      });
-      setCharCount(0);
     } catch (err) {
-      setError(err.message);
+      setError(err.message || 'Failed to submit article');
     } finally {
       setLoading(false);
     }
   };
 
-  const handleChange = (e) => {
-    const { name, value } = e.target;
-    
-    // Track character count for description
-    if (name === 'description') {
-      setCharCount(value.length);
-    }
-    
-    setFormData({ ...formData, [name]: value });
-  };
-
   return (
-    <div className="fixed inset-0 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4 z-50">
-      <div className="bg-[#161B22] rounded-2xl shadow-2xl max-w-2xl w-full max-h-[90vh] overflow-y-auto border border-[#30363D]">
-        {/* Header */}
-        <div className="sticky top-0 bg-[#161B22] border-b border-[#30363D] px-6 py-4 flex items-center justify-between">
-          <div>
-            <h2 className="text-xl font-bold text-[#E1E7EF]">Submit Article</h2>
-            <p className="text-sm text-[#7D8590]">Share quality QA content with the community</p>
-          </div>
-          <button
-            onClick={onClose}
-            className="text-[#7D8590] hover:text-[#E1E7EF] transition-colors"
-          >
-            <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
-            </svg>
-          </button>
-        </div>
-
-        {/* Form */}
-        <form onSubmit={handleSubmit} className="p-6 space-y-5">
-          {/* Error */}
+    <Modal
+      open={isOpen}
+      onClose={loading ? () => {} : onClose}
+      title="Submit an article"
+      subtitle="Share quality QA content with the community"
+      maxWidth="max-w-xl"
+      bodyClassName="p-0"
+    >
+      <form onSubmit={handleSubmit} noValidate>
+        <div className="p-6 space-y-4">
           {error && (
-            <div className="p-3 bg-red-500/10 border border-red-500/30 rounded-lg text-red-400 text-sm">
+            <div className="alert-error" role="alert">
+              <AlertCircle size={16} className="mt-0.5 flex-shrink-0" />
               {error}
             </div>
           )}
 
-          {/* REQUIRED FIELDS */}
-          <div className="bg-[#667eea]/10 border border-[#667eea]/30 rounded-lg p-4 mb-6">
-            <h3 className="text-sm font-semibold text-[#667eea] mb-3">Required Information</h3>
-            
-            {/* Full Name */}
-            <div className="mb-4">
-              <label className="block text-sm font-medium text-[#E1E7EF] mb-2">
-                Full Name *
-              </label>
-              <input
-                type="text"
-                name="name"
-                value={formData.name}
-                onChange={handleChange}
-                required
-                className="w-full px-4 py-3 bg-[#0E1217] border border-[#30363D] rounded-lg text-[#E1E7EF] placeholder-[#7D8590] focus:outline-none focus:border-[#667eea] focus:ring-1 focus:ring-[#667eea]"
-                placeholder="John Doe"
-              />
-            </div>
+          <div>
+            <label htmlFor="sa-link" className="label">
+              Article URL <span className="text-red-400">*</span>
+            </label>
+            <input
+              id="sa-link"
+              type="url"
+              name="link"
+              value={formData.link}
+              onChange={handleChange}
+              className="input"
+              placeholder="https://example.com/your-article"
+              autoFocus
+              required
+            />
+          </div>
 
-            {/* Email */}
-            <div className="mb-4">
-              <label className="block text-sm font-medium text-[#E1E7EF] mb-2">
-                Your Email *
+          <div>
+            <label htmlFor="sa-category" className="label">
+              Category <span className="text-red-400">*</span>
+            </label>
+            <select id="sa-category" name="category" value={formData.category} onChange={handleChange} className="input">
+              {TESTING_CATEGORIES.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.label}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label htmlFor="sa-name" className="label">
+                Your name <span className="text-red-400">*</span>
+              </label>
+              <input id="sa-name" name="name" value={formData.name} onChange={handleChange} className="input" placeholder="Jane Doe" required />
+            </div>
+            <div>
+              <label htmlFor="sa-email" className="label">
+                Your email <span className="text-red-400">*</span>
               </label>
               <input
+                id="sa-email"
                 type="email"
                 name="email"
                 value={formData.email}
                 onChange={handleChange}
+                className="input"
+                placeholder="you@example.com"
                 required
-                className="w-full px-4 py-3 bg-[#0E1217] border border-[#30363D] rounded-lg text-[#E1E7EF] placeholder-[#7D8590] focus:outline-none focus:border-[#667eea] focus:ring-1 focus:ring-[#667eea]"
-                placeholder="your.email@example.com"
               />
-              <p className="mt-1 text-xs text-[#7D8590]">
-                📧 We'll email you when your article is reviewed
-              </p>
-            </div>
-
-            {/* URL */}
-            <div className="mb-4">
-              <label className="block text-sm font-medium text-[#E1E7EF] mb-2">
-                Article URL *
-              </label>
-              <input
-                type="url"
-                name="link"
-                value={formData.link}
-                onChange={handleChange}
-                required
-                className="w-full px-4 py-3 bg-[#0E1217] border border-[#30363D] rounded-lg text-[#E1E7EF] placeholder-[#7D8590] focus:outline-none focus:border-[#667eea] focus:ring-1 focus:ring-[#667eea]"
-                placeholder="https://example.com/your-article"
-              />
-            </div>
-
-            {/* Category */}
-            <div>
-              <label className="block text-sm font-medium text-[#E1E7EF] mb-2">
-                Category *
-              </label>
-              <select
-                name="category"
-                value={formData.category}
-                onChange={handleChange}
-                required
-                className="w-full px-4 py-3 bg-[#0E1217] border border-[#30363D] rounded-lg text-[#E1E7EF] focus:outline-none focus:border-[#667eea] focus:ring-1 focus:ring-[#667eea]"
-              >
-                {TESTING_CATEGORIES.map(category => (
-                  <option key={category.id} value={category.id}>
-                    {category.label}
-                  </option>
-                ))}
-              </select>
             </div>
           </div>
+          <p className="text-xs text-muted -mt-1">We’ll email you when your submission has been reviewed.</p>
 
-          {/* OPTIONAL FIELDS */}
-          <div className="border-t border-[#30363D] pt-5">
-            <h3 className="text-sm font-semibold text-[#E1E7EF] mb-3">
-              Optional (Auto-Detected)
-            </h3>
-            <p className="text-xs text-[#7D8590] mb-4">
-              Leave these fields empty and we'll automatically extract them from the article URL
+          <div className="rounded-xl border border-brand/25 bg-brand/5 p-3.5 flex gap-3">
+            <Sparkles size={18} className="text-brand-soft flex-shrink-0 mt-0.5" />
+            <p className="text-xs text-muted leading-relaxed">
+              <span className="text-fg font-medium">Smart auto-detection.</span> Just paste the URL — we’ll fetch the title,
+              description and image automatically. Works with Medium, Dev.to and most blogs.
             </p>
+          </div>
 
-            {/* Title */}
-            <div className="mb-4">
-              <label className="block text-sm font-medium text-[#7D8590] mb-2">
-                Article Title (Optional)
-              </label>
-              <input
-                type="text"
-                name="title"
-                value={formData.title}
-                onChange={handleChange}
-                maxLength="200"
-                className="w-full px-4 py-3 bg-[#0E1217] border border-[#30363D] rounded-lg text-[#E1E7EF] placeholder-[#7D8590] focus:outline-none focus:border-[#667eea] focus:ring-1 focus:ring-[#667eea]"
-                placeholder="Leave empty to auto-detect"
-              />
-            </div>
+          <button
+            type="button"
+            onClick={() => setShowOptional((v) => !v)}
+            aria-expanded={showOptional}
+            className="flex items-center gap-2 text-sm font-medium text-muted hover:text-fg"
+          >
+            <ChevronDown size={16} className={`transition-transform ${showOptional ? 'rotate-180' : ''}`} />
+            Add details manually (optional)
+          </button>
 
-            {/* Image URL */}
-            <div className="mb-4">
-              <label className="block text-sm font-medium text-[#7D8590] mb-2">
-                Article Image URL (Optional)
-              </label>
-              <input
-                type="url"
-                name="image"
-                value={formData.image}
-                onChange={handleChange}
-                className="w-full px-4 py-3 bg-[#0E1217] border border-[#30363D] rounded-lg text-[#E1E7EF] placeholder-[#7D8590] focus:outline-none focus:border-[#667eea] focus:ring-1 focus:ring-[#667eea]"
-                placeholder="Leave empty to auto-detect"
-              />
-            </div>
-
-            {/* Description */}
-            <div>
-              <label className="block text-sm font-medium text-[#7D8590] mb-2">
-                Description (Optional)
-              </label>
-              <textarea
-                name="description"
-                value={formData.description}
-                onChange={handleChange}
-                rows="4"
-                maxLength="10000"
-                className="w-full px-4 py-3 bg-[#0E1217] border border-[#30363D] rounded-lg text-[#E1E7EF] placeholder-[#7D8590] focus:outline-none focus:border-[#667eea] focus:ring-1 focus:ring-[#667eea] resize-none"
-                placeholder="Leave empty to auto-detect"
-              />
-              <div className="flex justify-end mt-1">
-                <p className={`text-xs ${charCount > 10000 ? 'text-red-400' : 'text-[#7D8590]'}`}>
-                  {charCount.toLocaleString()} / 10,000
+          {showOptional && (
+            <div className="space-y-4 animate-fade-in">
+              <div>
+                <label htmlFor="sa-title" className="label">Title</label>
+                <input id="sa-title" name="title" value={formData.title} onChange={handleChange} maxLength={200} className="input" placeholder="Leave empty to auto-detect" />
+              </div>
+              <div>
+                <label htmlFor="sa-image" className="label">Image URL</label>
+                <input id="sa-image" type="url" name="image" value={formData.image} onChange={handleChange} className="input" placeholder="Leave empty to auto-detect" />
+              </div>
+              <div>
+                <label htmlFor="sa-desc" className="label">Description</label>
+                <textarea
+                  id="sa-desc"
+                  name="description"
+                  value={formData.description}
+                  onChange={handleChange}
+                  rows={4}
+                  maxLength={MAX_DESC}
+                  className="input resize-y"
+                  placeholder="Leave empty to auto-detect"
+                />
+                <p className="text-right text-xs text-subtle mt-1 tabular-nums">
+                  {formData.description.length.toLocaleString()} / 10,000
                 </p>
               </div>
             </div>
-          </div>
+          )}
+        </div>
 
-          {/* Guidelines */}
-          <div className="bg-[#667eea]/10 border border-[#667eea]/30 rounded-lg p-4">
-            <h4 className="text-sm font-semibold text-[#667eea] mb-2">✨ Smart Auto-Detection</h4>
-            <ul className="text-xs text-[#7D8590] space-y-1">
-              <li>🤖 Just paste the article URL - we'll auto-fetch title, description & image!</li>
-              <li>✏️ Or manually provide details if you prefer</li>
-              <li>✅ Works with Medium, Dev.to, blogs, and most websites</li>
-              <li>⚡ Fast and automatic - no extra work needed</li>
-            </ul>
-          </div>
-
-          {/* Buttons */}
-          <div className="flex gap-3 pt-4">
-            <button
-              type="button"
-              onClick={onClose}
-              className="flex-1 py-3 px-4 bg-[#21262D] hover:bg-[#30363D] text-[#E1E7EF] font-medium rounded-lg transition-colors"
-            >
-              Cancel
-            </button>
-            <button
-              type="submit"
-              disabled={loading}
-              className="flex-1 py-3 px-4 bg-gradient-to-br from-[#667eea] to-[#764ba2] hover:shadow-lg hover:shadow-[#667eea]/40 text-white font-semibold rounded-lg transition-all disabled:opacity-50 disabled:cursor-not-allowed"
-            >
-              {loading ? 'Submitting...' : 'Submit Article'}
-            </button>
-          </div>
-        </form>
-      </div>
-    </div>
+        <div className="sticky bottom-0 flex gap-3 px-6 py-4 border-t border-line bg-surface">
+          <button type="button" onClick={onClose} disabled={loading} className="btn-secondary flex-1">
+            Cancel
+          </button>
+          <button type="submit" disabled={loading} className="btn-primary flex-1">
+            <Send size={15} />
+            {loading ? 'Submitting…' : 'Submit article'}
+          </button>
+        </div>
+      </form>
+    </Modal>
   );
 }

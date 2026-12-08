@@ -1,5 +1,3 @@
-console.log('🚀 Tooltip.jsx module loaded!');
-
 import { useState, useRef, useEffect } from 'react';
 
 /**
@@ -82,10 +80,10 @@ export default function Tooltip({
 
   const getArrowClasses = () => {
     const arrows = {
-      top: 'top-full left-1/2 -translate-x-1/2 border-t-[#1C2128] border-l-transparent border-r-transparent border-b-transparent',
-      bottom: 'bottom-full left-1/2 -translate-x-1/2 border-b-[#1C2128] border-l-transparent border-r-transparent border-t-transparent',
-      left: 'left-full top-1/2 -translate-y-1/2 border-l-[#1C2128] border-t-transparent border-b-transparent border-r-transparent',
-      right: 'right-full top-1/2 -translate-y-1/2 border-r-[#1C2128] border-t-transparent border-b-transparent border-l-transparent'
+      top: 'top-full left-1/2 -translate-x-1/2 border-t-elevated border-l-transparent border-r-transparent border-b-transparent',
+      bottom: 'bottom-full left-1/2 -translate-x-1/2 border-b-elevated border-l-transparent border-r-transparent border-t-transparent',
+      left: 'left-full top-1/2 -translate-y-1/2 border-l-elevated border-t-transparent border-b-transparent border-r-transparent',
+      right: 'right-full top-1/2 -translate-y-1/2 border-r-elevated border-t-transparent border-b-transparent border-l-transparent'
     };
     return arrows[actualPosition] || arrows.top;
   };
@@ -97,8 +95,7 @@ export default function Tooltip({
       onMouseEnter={showTooltip}
       onMouseLeave={hideTooltip}
       onFocus={showTooltip}
-          onBlur={hideTooltip}
-          style={{ display: 'inline-block' }} 
+      onBlur={hideTooltip}
     >
       {children}
       
@@ -107,11 +104,11 @@ export default function Tooltip({
           ref={tooltipRef}
           className={`
             absolute z-[10000] px-3 py-2 
-            bg-[#1C2128] text-[#E1E7EF] text-xs rounded-lg 
-            shadow-xl border border-[#30363D]
+            bg-elevated text-fg text-xs rounded-lg 
+            shadow-xl border border-line
             whitespace-nowrap max-w-xs
             pointer-events-none
-            animate-in fade-in duration-200
+            animate-fade-in
             ${getPositionClasses()}
           `}
           role="tooltip"
@@ -160,8 +157,8 @@ export function SimpleTooltip({ children, content, position = 'top' }) {
         <div
           className={`
             absolute z-[10000] px-3 py-2 
-            bg-[#1C2128] text-[#E1E7EF] text-xs rounded-lg 
-            shadow-xl border border-[#30363D]
+            bg-elevated text-fg text-xs rounded-lg 
+            shadow-xl border border-line
             whitespace-nowrap max-w-xs
             pointer-events-none
             ${positionClasses[position]}

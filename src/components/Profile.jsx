@@ -1,166 +1,129 @@
-import { useState, useEffect } from 'react';
-import { User, Building, Briefcase, Lock, Activity, Mail, Trash2, ArrowLeft, Save, AlertCircle } from 'lucide-react';
+import { useEffect, useMemo, useState } from 'react';
+import { User, Building, Briefcase, Lock, Activity, Mail, Trash2, Save, AlertCircle, LogOut, Info } from 'lucide-react';
 import ProfilePictureUpload from './ProfilePictureUpload';
+import PageHeader from './ui/PageHeader';
+import PasswordInput from './ui/PasswordInput';
+import Loading from './Loading';
+import toast from '../utils/toast';
+import { API_BASE_URL } from '../services/api';
+import { formatDate } from '../utils/format';
 
+const COMPLETENESS_FIELDS = [
+  { key: 'name', weight: 20, hint: 'Add name' },
+  { key: 'email', weight: 20 },
+  { key: 'company', weight: 15, hint: 'Add company' },
+  { key: 'title', weight: 15, hint: 'Add job title' },
+  { key: 'bio', weight: 15, hint: 'Add bio' },
+  { key: 'profile_image', weight: 15, hint: 'Add photo' },
+];
 
-export default function Profile({ onBack }) {
+const TABS = [
+  { id: 'profile', label: 'Profile', icon: User },
+  { id: 'security', label: 'Security', icon: Lock },
+  { id: 'activity', label: 'Activity', icon: Activity },
+  { id: 'preferences', label: 'Email', icon: Mail },
+  { id: 'danger', label: 'Danger zone', icon: Trash2, danger: true },
+];
+
+const DEFAULT_PREFS = { notifications: true, newsletter: true, weekly_digest: false };
+
+async function request(path, { method = 'GET', body } = {}) {
+  const token = localStorage.getItem('token');
+  const response = await fetch(`${API_BASE_URL}${path}`, {
+    method,
+    headers: {
+      ...(body ? { 'Content-Type': 'application/json' } : {}),
+      Authorization: `Bearer ${token}`,
+    },
+    body: body ? JSON.stringify(body) : undefined,
+  });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(data.error || 'Request failed');
+  return data;
+}
+
+function Toggle({ checked, onChange, title, description }) {
+  return (
+    <label className="flex items-center justify-between gap-4 p-4 rounded-xl border border-line bg-canvas cursor-pointer hover:border-line-strong transition-colors">
+      <div>
+        <p className="text-sm font-medium text-fg">{title}</p>
+        <p className="text-xs text-muted mt-0.5">{description}</p>
+      </div>
+      <span className="relative inline-flex flex-shrink-0">
+        <input type="checkbox" className="peer sr-only" checked={checked} onChange={(e) => onChange(e.target.checked)} />
+        <span className="h-6 w-11 rounded-full bg-raised border border-line peer-checked:bg-brand peer-checked:border-brand transition-colors peer-focus-visible:ring-2 peer-focus-visible:ring-brand/60" />
+        <span className="absolute left-0.5 top-0.5 h-5 w-5 rounded-full bg-white shadow transition-transform peer-checked:translate-x-5" />
+      </span>
+    </label>
+  );
+}
+
+export default function Profile({ onBack, onLogout, onProfileUpdate }) {
   const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
-  const [success, setSuccess] = useState('');
   const [activeTab, setActiveTab] = useState('profile');
-  const [profileCompleteness, setProfileCompleteness] = useState(0);
-    
-
-  // Profile form state
-  const [profileForm, setProfileForm] = useState({
-    name: '',
-    company: '',
-    title: '',
-    bio: '',
-    profile_image: ''
-  });
-
-  // Password form state
-  const [passwordForm, setPasswordForm] = useState({
-    currentPassword: '',
-    newPassword: '',
-    confirmPassword: ''
-  });
-
-  // Preferences state
-  const [preferences, setPreferences] = useState({
-    notifications: true,
-    newsletter: true,
-    weekly_digest: false
-  });
-
-  // Activity log state
+  const [profileForm, setProfileForm] = useState({ name: '', company: '', title: '', bio: '' });
+  const [passwordForm, setPasswordForm] = useState({ currentPassword: '', newPassword: '', confirmPassword: '' });
+  const [preferences, setPreferences] = useState(DEFAULT_PREFS);
   const [activities, setActivities] = useState([]);
-
-  // Delete account state
   const [deleting, setDeleting] = useState(false);
   const [deleteConfirmation, setDeleteConfirmation] = useState('');
 
-  const BACKEND_URL = import.meta.env.VITE_API_URL || 'https://qa-daily-backend-production-95b9.up.railway.app';
-  const token = localStorage.getItem('token');
-
-  // ✅ Calculate profile completeness
-  const calculateProfileCompleteness = (userData) => {
-    const fields = [
-      { key: 'name', weight: 20 },
-      { key: 'email', weight: 20 },
-      { key: 'company', weight: 15 },
-      { key: 'title', weight: 15 },
-      { key: 'bio', weight: 15 },
-      { key: 'profile_image', weight: 15 }
-    ];
-
-    let completeness = 0;
-
-    fields.forEach(field => {
-      const value = userData[field.key];
-      if (value && value.toString().trim() !== '') {
-        completeness += field.weight;
-      }
-    });
-
-    return Math.round(completeness);
-  };
-
-  // Fetch user profile
   useEffect(() => {
-    fetchProfile();
-    fetchActivityLog();
-  }, []);
-
-  // ✅ Update completeness whenever user data changes
-  useEffect(() => {
-    if (user) {
-      const completeness = calculateProfileCompleteness(user);
-      setProfileCompleteness(completeness);
-    }
-  }, [user]);
-
-  const fetchProfile = async () => {
-    try {
-      const response = await fetch(`${BACKEND_URL}/api/user/profile`, {
-        headers: {
-          'Authorization': `Bearer ${token}`
-        }
-      });
-
-      const data = await response.json();
-      if (response.ok) {
+    (async () => {
+      try {
+        const data = await request('/api/user/profile');
         setUser(data.user);
         setProfileForm({
           name: data.user.name || '',
           company: data.user.company || '',
           title: data.user.title || '',
           bio: data.user.bio || '',
-          profile_image: data.user.profile_image || ''
         });
-        setPreferences(data.user.email_preferences || {
-          notifications: true,
-          newsletter: true,
-          weekly_digest: false
-        });
-      } else {
-        setError(data.error || 'Failed to fetch profile');
+        setPreferences({ ...DEFAULT_PREFS, ...(data.user.email_preferences || {}) });
+      } catch (err) {
+        setLoadError(err.message || 'Failed to load profile');
+      } finally {
+        setLoading(false);
       }
-    } catch (err) {
-      setError('Failed to connect to server');
-    } finally {
-      setLoading(false);
-    }
+    })();
+    request('/api/user/activity-log?limit=10')
+      .then((d) => setActivities(d.activities || []))
+      .catch(() => {});
+  }, []);
+
+  const completeness = useMemo(() => {
+    if (!user) return 0;
+    return COMPLETENESS_FIELDS.reduce((sum, f) => (user[f.key] && String(user[f.key]).trim() ? sum + f.weight : sum), 0);
+  }, [user]);
+
+  const applyUser = (updated) => {
+    setUser((prev) => ({ ...prev, ...updated }));
+    onProfileUpdate?.(updated);
   };
 
-  const fetchActivityLog = async () => {
-    try {
-      const response = await fetch(`${BACKEND_URL}/api/user/activity-log?limit=10`, {
-        headers: {
-          'Authorization': `Bearer ${token}`
-        }
-      });
-
-      const data = await response.json();
-      if (response.ok) {
-        setActivities(data.activities || []);
-      }
-    } catch (err) {
-      console.error('Failed to fetch activity log:', err);
-    }
+  const switchTab = (id) => {
+    setActiveTab(id);
+    setError('');
   };
 
-  const handleProfileUpdate = async (e) => {
+  const handleProfileSave = async (e) => {
     e.preventDefault();
+    if (!profileForm.name.trim()) return setError('Name is required');
     setSaving(true);
     setError('');
-    setSuccess('');
-
     try {
-      const response = await fetch(`${BACKEND_URL}/api/user/profile`, {
+      const data = await request('/api/user/profile', {
         method: 'PUT',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${token}`
-        },
-        body: JSON.stringify(profileForm)
+        body: { ...profileForm, name: profileForm.name.trim(), profile_image: user?.profile_image || '' },
       });
-
-      const data = await response.json();
-      if (response.ok) {
-        setUser(data.user);
-        setSuccess('Profile updated successfully!');
-        // Update localStorage user
-        const currentUser = JSON.parse(localStorage.getItem('user'));
-        localStorage.setItem('user', JSON.stringify({ ...currentUser, ...data.user }));
-      } else {
-        setError(data.error || 'Failed to update profile');
-      }
+      applyUser(data.user || profileForm);
+      toast.success('Profile updated');
     } catch (err) {
-      setError('Failed to connect to server');
+      setError(err.message);
     } finally {
       setSaving(false);
     }
@@ -168,642 +131,352 @@ export default function Profile({ onBack }) {
 
   const handlePasswordChange = async (e) => {
     e.preventDefault();
-    setSaving(true);
     setError('');
-    setSuccess('');
-
-    if (passwordForm.newPassword !== passwordForm.confirmPassword) {
-      setError('New passwords do not match');
-      setSaving(false);
-      return;
-    }
-
+    if (passwordForm.newPassword.length < 6) return setError('New password must be at least 6 characters');
+    if (passwordForm.newPassword !== passwordForm.confirmPassword) return setError('New passwords do not match');
+    setSaving(true);
     try {
-      const response = await fetch(`${BACKEND_URL}/api/user/change-password`, {
+      await request('/api/user/change-password', {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${token}`
-        },
-        body: JSON.stringify({
-          currentPassword: passwordForm.currentPassword,
-          newPassword: passwordForm.newPassword
-        })
+        body: { currentPassword: passwordForm.currentPassword, newPassword: passwordForm.newPassword },
       });
-
-      const data = await response.json();
-      if (response.ok) {
-        setSuccess('Password changed successfully!');
-        setPasswordForm({
-          currentPassword: '',
-          newPassword: '',
-          confirmPassword: ''
-        });
-      } else {
-        setError(data.error || 'Failed to change password');
-      }
+      setPasswordForm({ currentPassword: '', newPassword: '', confirmPassword: '' });
+      toast.success('Password changed');
     } catch (err) {
-      setError('Failed to connect to server');
+      setError(err.message);
     } finally {
       setSaving(false);
     }
   };
 
-  const handlePreferencesUpdate = async () => {
+  const handlePreferencesSave = async () => {
     setSaving(true);
     setError('');
-    setSuccess('');
-
     try {
-      const response = await fetch(`${BACKEND_URL}/api/user/preferences`, {
-        method: 'PUT',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${token}`
-        },
-        body: JSON.stringify(preferences)
-      });
-
-      const data = await response.json();
-      if (response.ok) {
-        setSuccess('Preferences updated successfully!');
-      } else {
-        setError(data.error || 'Failed to update preferences');
-      }
+      await request('/api/user/preferences', { method: 'PUT', body: preferences });
+      toast.success('Email preferences saved');
     } catch (err) {
-      setError('Failed to connect to server');
+      setError(err.message);
     } finally {
       setSaving(false);
     }
   };
 
-const handleDeleteAccount = async () => {
-  if (deleteConfirmation !== 'DELETE') {
-    return;
-  }
-
-  if (!window.confirm('Are you absolutely sure? This action cannot be undone.')) {
-    return;
-  }
-
-  try {
+  const handleDeleteAccount = async () => {
+    if (deleteConfirmation !== 'DELETE') return;
+    if (!window.confirm('Are you absolutely sure? This cannot be undone.')) return;
     setDeleting(true);
-    
-    const response = await fetch(`${BACKEND_URL}/api/user/account`, {  // ✅ Changed to /account
-      method: 'DELETE',
-      headers: {
-        'Content-Type': 'application/json',
-        'Authorization': `Bearer ${token}`
-      },
-      body: JSON.stringify({
-        confirmation: deleteConfirmation  // ✅ Send confirmation
-      })
-    });
-
-    if (!response.ok) {
-      const error = await response.json();
-      throw new Error(error.error || 'Failed to delete account');
+    try {
+      await request('/api/user/account', { method: 'DELETE', body: { confirmation: deleteConfirmation } });
+      toast.info('Your account has been deleted');
+      onLogout?.();
+    } catch (err) {
+      setError(err.message || 'Failed to delete account');
+    } finally {
+      setDeleting(false);
     }
-
-    localStorage.removeItem('token');
-    localStorage.removeItem('user');
-    
-    alert('Account deleted successfully');
-    window.location.href = '/';
-  } catch (error) {
-    console.error('Delete account error:', error);
-    alert(error.message || 'Failed to delete account');
-  } finally {
-    setDeleting(false);
-  }
-};
-
-  // Handle profile picture update callback
-  const handleProfilePictureUpdate = (updatedUser) => {
-    setUser(updatedUser);
-    setProfileForm(prev => ({
-      ...prev,
-      profile_image: updatedUser.profile_image
-    }));
-    
-    // Update localStorage
-    const currentUser = JSON.parse(localStorage.getItem('user') || '{}');
-    localStorage.setItem('user', JSON.stringify({ ...currentUser, ...updatedUser }));
   };
 
-  const getInitial = (name) => {
-    if (!name) return '?';
-    return name.charAt(0).toUpperCase();
-  };
+  if (loading) return <Loading label="Loading profile…" />;
 
-  if (loading) {
-    return (
-      <div className="min-h-screen bg-[#0E1217] flex items-center justify-center">
-        <div className="text-center">
-          <div className="w-16 h-16 border-4 border-[#667eea] border-t-transparent rounded-full animate-spin mx-auto mb-4"></div>
-          <p className="text-[#7D8590]">Loading profile...</p>
-        </div>
-      </div>
-    );
-  }
+  const isOAuth = user?.oauth_provider === 'google' || !!user?.google_id;
+  const missing = COMPLETENESS_FIELDS.filter((f) => f.hint && !(user?.[f.key] && String(user[f.key]).trim()));
 
   return (
-    <div className="min-h-screen bg-[#0E1217] text-white">
-      {/* Header */}
-      <div className="bg-[#161B22] border-b border-[#21262D]">
-        <div className="max-w-6xl mx-auto px-6 py-4 flex items-center justify-between">
-          <div className="flex items-center gap-4">
-            <button
-              onClick={onBack}
-              className="p-2 hover:bg-[#21262D] rounded-lg transition-colors"
-            >
-              <ArrowLeft size={20} className="text-[#7D8590]" />
+    <div className="min-h-screen bg-canvas">
+      <PageHeader
+        onBack={onBack}
+        title="Account"
+        subtitle="Manage your profile and settings"
+        actions={
+          onLogout && (
+            <button onClick={onLogout} className="btn-ghost px-3">
+              <LogOut size={16} /> <span className="hidden sm:inline">Log out</span>
             </button>
-            <h1 className="text-2xl font-bold">My Profile</h1>
+          )
+        }
+      />
+
+      <main className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8">
+        {loadError ? (
+          <div className="alert-error">
+            <AlertCircle size={16} className="mt-0.5" /> {loadError}
           </div>
-        </div>
-      </div>
-
-      {/* Main Content */}
-      <div className="max-w-6xl mx-auto px-6 py-8">
-        <div className="grid grid-cols-1 lg:grid-cols-4 gap-6">
-          {/* Profile Completeness Card */}
-          <div className="lg:col-span-4 bg-[#161B22] rounded-xl border border-[#21262D] p-6">
-            <div className="flex items-center justify-between mb-2">
-              <h2 className="text-lg font-semibold">Profile Completeness</h2>
-              <span className={`font-bold ${
-                profileCompleteness >= 80 ? 'text-green-400' : 
-                profileCompleteness >= 50 ? 'text-yellow-400' : 
-                'text-[#667eea]'
-              }`}>
-                {profileCompleteness}%
-              </span>
-            </div>
-            <p className="text-[#7D8590] text-sm mb-3">
-              Complete your profile to get personalized content recommendations
-            </p>
-            <div className="w-full bg-[#21262D] rounded-full h-2">
-              <div 
-                className="bg-gradient-to-r from-[#667eea] to-[#764ba2] h-2 rounded-full transition-all duration-500" 
-                style={{ width: `${profileCompleteness}%` }}
-              ></div>
-            </div>
-            
-            {/* ✅ Show missing fields */}
-            {profileCompleteness < 100 && (
-              <div className="mt-4 flex flex-wrap gap-2">
-                {!user?.name && (
-                  <span className="text-xs px-3 py-1 bg-[#21262D] text-[#7D8590] rounded-full">
-                    Add name
-                  </span>
-                )}
-                {!user?.company && (
-                  <span className="text-xs px-3 py-1 bg-[#21262D] text-[#7D8590] rounded-full">
-                    Add company
-                  </span>
-                )}
-                {!user?.title && (
-                  <span className="text-xs px-3 py-1 bg-[#21262D] text-[#7D8590] rounded-full">
-                    Add job title
-                  </span>
-                )}
-                {!user?.bio && (
-                  <span className="text-xs px-3 py-1 bg-[#21262D] text-[#7D8590] rounded-full">
-                    Add bio
-                  </span>
-                )}
-                {!user?.profile_image && (
-                  <span className="text-xs px-3 py-1 bg-[#21262D] text-[#7D8590] rounded-full">
-                    Add profile picture
-                  </span>
-                )}
-              </div>
-            )}
-          </div>
-
-          {/* Sidebar - Profile Picture & Quick Info */}
-          <div className="lg:col-span-1">
-            <div className="bg-[#161B22] rounded-xl border border-[#21262D] p-6 space-y-6 sticky top-6">
-              {/* Profile Picture Upload Component */}
-              <ProfilePictureUpload
-                currentUser={user}
-                onProfileUpdate={handleProfilePictureUpdate}
-                backendUrl={BACKEND_URL}
-              />
-
-              {/* User Info */}
-              <div className="text-center border-t border-[#21262D] pt-6">
-                <h2 className="text-xl font-bold text-[#E1E7EF]">{user?.name}</h2>
-                <p className="text-[#7D8590] text-sm mt-1">{user?.email}</p>
-                {user?.title && (
-                  <p className="text-[#667eea] text-sm mt-2">{user.title}</p>
-                )}
-                {user?.company && (
-                  <p className="text-[#7D8590] text-xs mt-1">{user.company}</p>
-                )}
-              </div>
-
-              {/* Quick Stats */}
-              <div className="border-t border-[#21262D] pt-6 space-y-3">
-                <div className="flex justify-between items-center">
-                  <span className="text-[#7D8590] text-sm">Member since</span>
-                  <span className="text-[#E1E7EF] text-sm font-medium">
-                    {user?.created_at ? new Date(user.created_at).toLocaleDateString('en-US', { month: 'short', year: 'numeric' }) : 'N/A'}
-                  </span>
+        ) : (
+          <div className="grid grid-cols-1 lg:grid-cols-[280px,1fr] gap-6">
+            {/* Sidebar */}
+            <aside className="space-y-4">
+              <div className="card p-6">
+                <ProfilePictureUpload currentUser={user} onProfileUpdate={applyUser} />
+                <div className="text-center border-t border-line mt-6 pt-5">
+                  <h2 className="text-lg font-bold text-fg">{user?.name}</h2>
+                  <p className="text-sm text-muted truncate">{user?.email}</p>
+                  {(user?.title || user?.company) && (
+                    <p className="text-sm text-brand-soft mt-2">{[user.title, user.company].filter(Boolean).join(' · ')}</p>
+                  )}
+                  {user?.created_at && (
+                    <p className="text-xs text-subtle mt-3">
+                      Member since {formatDate(user.created_at, { month: 'short', year: 'numeric' })}
+                    </p>
+                  )}
                 </div>
               </div>
-            </div>
-          </div>
 
-          {/* Main Content Area */}
-          <div className="lg:col-span-3">
-            {/* Alerts */}
-            {error && (
-              <div className="bg-red-500/10 border border-red-500/50 text-red-400 px-4 py-3 rounded-xl mb-4 flex items-center gap-2">
-                <AlertCircle size={18} />
-                {error}
+              <div className="card p-5">
+                <div className="flex items-center justify-between mb-2">
+                  <p className="text-sm font-semibold text-fg">Profile strength</p>
+                  <span className={`text-sm font-bold ${completeness >= 80 ? 'text-emerald-400' : completeness >= 50 ? 'text-amber-400' : 'text-brand-soft'}`}>
+                    {completeness}%
+                  </span>
+                </div>
+                <div className="h-1.5 w-full rounded-full bg-raised overflow-hidden">
+                  <div
+                    className="h-full rounded-full bg-gradient-to-r from-brand to-brand-2 transition-all duration-500"
+                    style={{ width: `${completeness}%` }}
+                  />
+                </div>
+                {missing.length > 0 && (
+                  <div className="flex flex-wrap gap-1.5 mt-3">
+                    {missing.map((f) => (
+                      <span key={f.key} className="text-[11px] px-2 py-0.5 rounded-full bg-raised text-muted">
+                        {f.hint}
+                      </span>
+                    ))}
+                  </div>
+                )}
               </div>
-            )}
-            {success && (
-              <div className="bg-green-500/10 border border-green-500/50 text-green-400 px-4 py-3 rounded-xl mb-4">
-                {success}
-              </div>
-            )}
+            </aside>
 
-            {/* Tabs */}
-            <div className="bg-[#161B22] rounded-xl border border-[#21262D] overflow-hidden">
-              {/* Tab Navigation */}
-              <div className="flex border-b border-[#21262D] overflow-x-auto">
-                <button
-                  onClick={() => setActiveTab('profile')}
-                  className={`flex items-center gap-2 px-6 py-4 font-medium transition-colors whitespace-nowrap ${
-                    activeTab === 'profile'
-                      ? 'text-[#667eea] border-b-2 border-[#667eea] bg-[#667eea]/5'
-                      : 'text-[#7D8590] hover:text-[#E1E7EF] hover:bg-[#21262D]'
-                  }`}
-                >
-                  <User size={18} />
-                  Profile
-                </button>
-                <button
-                  onClick={() => setActiveTab('security')}
-                  className={`flex items-center gap-2 px-6 py-4 font-medium transition-colors whitespace-nowrap ${
-                    activeTab === 'security'
-                      ? 'text-[#667eea] border-b-2 border-[#667eea] bg-[#667eea]/5'
-                      : 'text-[#7D8590] hover:text-[#E1E7EF] hover:bg-[#21262D]'
-                  }`}
-                >
-                  <Lock size={18} />
-                  Security
-                </button>
-                <button
-                  onClick={() => setActiveTab('activity')}
-                  className={`flex items-center gap-2 px-6 py-4 font-medium transition-colors whitespace-nowrap ${
-                    activeTab === 'activity'
-                      ? 'text-[#667eea] border-b-2 border-[#667eea] bg-[#667eea]/5'
-                      : 'text-[#7D8590] hover:text-[#E1E7EF] hover:bg-[#21262D]'
-                  }`}
-                >
-                  <Activity size={18} />
-                  Activity
-                </button>
-                <button
-                  onClick={() => setActiveTab('preferences')}
-                  className={`flex items-center gap-2 px-6 py-4 font-medium transition-colors whitespace-nowrap ${
-                    activeTab === 'preferences'
-                      ? 'text-[#667eea] border-b-2 border-[#667eea] bg-[#667eea]/5'
-                      : 'text-[#7D8590] hover:text-[#E1E7EF] hover:bg-[#21262D]'
-                  }`}
-                >
-                  <Mail size={18} />
-                  Preferences
-                </button>
-                <button
-                  onClick={() => setActiveTab('danger')}
-                  className={`flex items-center gap-2 px-6 py-4 font-medium transition-colors whitespace-nowrap ${
-                    activeTab === 'danger'
-                      ? 'text-red-400 border-b-2 border-red-400 bg-red-500/5'
-                      : 'text-[#7D8590] hover:text-red-400 hover:bg-[#21262D]'
-                  }`}
-                >
-                  <Trash2 size={18} />
-                  Danger Zone
-                </button>
+            {/* Main */}
+            <section className="card overflow-hidden min-w-0">
+              <div role="tablist" className="flex border-b border-line overflow-x-auto scrollbar-none">
+                {TABS.map(({ id, label, icon: Icon, danger }) => {
+                  const active = activeTab === id;
+                  return (
+                    <button
+                      key={id}
+                      role="tab"
+                      aria-selected={active}
+                      onClick={() => switchTab(id)}
+                      className={`relative flex items-center gap-2 px-4 sm:px-5 py-3.5 text-sm font-medium whitespace-nowrap transition-colors ${
+                        active
+                          ? danger
+                            ? 'text-red-400'
+                            : 'text-fg'
+                          : `text-muted ${danger ? 'hover:text-red-400' : 'hover:text-fg'}`
+                      }`}
+                    >
+                      <Icon size={16} />
+                      {label}
+                      {active && (
+                        <span className={`absolute inset-x-3 -bottom-px h-0.5 rounded-full ${danger ? 'bg-red-400' : 'bg-brand'}`} />
+                      )}
+                    </button>
+                  );
+                })}
               </div>
 
-              {/* Tab Content */}
-              <div className="p-6">
-                {/* Profile Tab */}
+              <div className="p-5 sm:p-6">
+                {error && (
+                  <div className="alert-error mb-5" role="alert">
+                    <AlertCircle size={16} className="mt-0.5 flex-shrink-0" />
+                    {error}
+                  </div>
+                )}
+
                 {activeTab === 'profile' && (
-                  <form onSubmit={handleProfileUpdate} className="space-y-6">
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                  <form onSubmit={handleProfileSave} className="space-y-5">
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
                       <div>
-                        <label className="block text-[#E1E7EF] text-sm font-medium mb-2">
-                          Full Name *
-                        </label>
+                        <label htmlFor="pf-name" className="label">Full name</label>
                         <input
-                          type="text"
+                          id="pf-name"
                           value={profileForm.name}
                           onChange={(e) => setProfileForm({ ...profileForm, name: e.target.value })}
                           required
-                          className="w-full px-4 py-3 bg-[#0E1217] border border-[#30363D] rounded-lg text-[#E1E7EF] placeholder-[#7D8590] focus:outline-none focus:border-[#667eea]"
+                          className="input"
                         />
                       </div>
-
                       <div>
-                        <label className="block text-[#E1E7EF] text-sm font-medium mb-2">
-                          Email
-                        </label>
-                        <input
-                          type="email"
-                          value={user?.email}
-                          disabled
-                          className="w-full px-4 py-3 bg-[#0E1217] border border-[#30363D] rounded-lg text-[#7D8590] cursor-not-allowed"
-                        />
-                        <p className="text-[#7D8590] text-xs mt-1">Email cannot be changed</p>
+                        <label htmlFor="pf-email" className="label">Email</label>
+                        <input id="pf-email" type="email" value={user?.email || ''} disabled className="input" />
+                        <p className="text-xs text-subtle mt-1.5">Email can’t be changed</p>
                       </div>
-                    </div>
-
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                       <div>
-                        <label className="block text-[#E1E7EF] text-sm font-medium mb-2">
-                          <Building className="inline mr-2" size={16} />
-                          Company
+                        <label htmlFor="pf-company" className="label flex items-center gap-2">
+                          <Building size={14} className="text-muted" /> Company
                         </label>
                         <input
-                          type="text"
+                          id="pf-company"
                           value={profileForm.company}
                           onChange={(e) => setProfileForm({ ...profileForm, company: e.target.value })}
-                          placeholder="Your company name"
-                          className="w-full px-4 py-3 bg-[#0E1217] border border-[#30363D] rounded-lg text-[#E1E7EF] placeholder-[#7D8590] focus:outline-none focus:border-[#667eea]"
+                          placeholder="Where you work"
+                          className="input"
                         />
                       </div>
-
                       <div>
-                        <label className="block text-[#E1E7EF] text-sm font-medium mb-2">
-                          <Briefcase className="inline mr-2" size={16} />
-                          Job Title
+                        <label htmlFor="pf-title" className="label flex items-center gap-2">
+                          <Briefcase size={14} className="text-muted" /> Job title
                         </label>
                         <input
-                          type="text"
+                          id="pf-title"
                           value={profileForm.title}
                           onChange={(e) => setProfileForm({ ...profileForm, title: e.target.value })}
                           placeholder="e.g. Senior QA Engineer"
-                          className="w-full px-4 py-3 bg-[#0E1217] border border-[#30363D] rounded-lg text-[#E1E7EF] placeholder-[#7D8590] focus:outline-none focus:border-[#667eea]"
+                          className="input"
                         />
                       </div>
                     </div>
-
                     <div>
-                      <label className="block text-[#E1E7EF] text-sm font-medium mb-2">
-                        Bio
-                      </label>
+                      <label htmlFor="pf-bio" className="label">Bio</label>
                       <textarea
+                        id="pf-bio"
                         value={profileForm.bio}
                         onChange={(e) => setProfileForm({ ...profileForm, bio: e.target.value })}
-                        placeholder="Tell us about yourself..."
-                        rows="4"
-                        className="w-full px-4 py-3 bg-[#0E1217] border border-[#30363D] rounded-lg text-[#E1E7EF] placeholder-[#7D8590] focus:outline-none focus:border-[#667eea] resize-none"
+                        placeholder="A line or two about you and what you test"
+                        rows={4}
+                        maxLength={500}
+                        className="input resize-y"
                       />
+                      <p className="text-right text-xs text-subtle mt-1 tabular-nums">{profileForm.bio.length}/500</p>
                     </div>
-
-                    <button
-                      type="submit"
-                      disabled={saving}
-                      className="w-full py-3 px-6 bg-gradient-to-r from-[#667eea] to-[#764ba2] hover:from-[#5568d3] hover:to-[#6a4291] text-white font-semibold rounded-xl transition-all disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
-                    >
-                      <Save size={20} />
-                      {saving ? 'Saving...' : 'Save Changes'}
-                    </button>
+                    <div className="flex justify-end">
+                      <button type="submit" disabled={saving} className="btn-primary">
+                        <Save size={16} /> {saving ? 'Saving…' : 'Save changes'}
+                      </button>
+                    </div>
                   </form>
                 )}
 
-                {/* Security Tab */}
-                    {activeTab === 'security' && (
-                      <div className="space-y-6">
-                        <h2 className="text-xl font-bold text-[#E1E7EF] mb-6">Change Password</h2>
-
-                        {user?.oauth_provider === 'google' || user?.google_id ? (
-                          <div className="bg-blue-500/10 border border-blue-500/30 rounded-lg p-6">
-                            <div className="flex items-start gap-3">
-                              <svg className="w-6 h-6 text-blue-400 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-                              </svg>
-                              <div>
-                                <h3 className="text-lg font-semibold text-blue-400 mb-1">OAuth Account</h3>
-                                <p className="text-[#7D8590]">
-                                  You're signed in with Google. Password management is handled by your Google account.
-                                </p>
-                              </div>
-                            </div>
-                          </div>
-                        ) : (
-                          <form onSubmit={handlePasswordChange} className="space-y-6">
-                            <p className="text-[#7D8590] text-sm mb-4">
-                              Update your password to keep your account secure
-                            </p>
-
-                            <div>
-                              <label className="block text-[#E1E7EF] text-sm font-medium mb-2">
-                                Current Password
-                              </label>
-                              <input
-                                type="password"
-                                value={passwordForm.currentPassword}
-                                onChange={(e) => setPasswordForm({ ...passwordForm, currentPassword: e.target.value })}
-                                required
-                                className="w-full px-4 py-3 bg-[#0E1217] border border-[#30363D] rounded-lg text-[#E1E7EF] placeholder-[#7D8590] focus:outline-none focus:border-[#667eea]"
-                              />
-                            </div>
-
-                            <div>
-                              <label className="block text-[#E1E7EF] text-sm font-medium mb-2">
-                                New Password
-                              </label>
-                              <input
-                                type="password"
-                                value={passwordForm.newPassword}
-                                onChange={(e) => setPasswordForm({ ...passwordForm, newPassword: e.target.value })}
-                                minLength="6"
-                                required
-                                className="w-full px-4 py-3 bg-[#0E1217] border border-[#30363D] rounded-lg text-[#E1E7EF] placeholder-[#7D8590] focus:outline-none focus:border-[#667eea]"
-                              />
-                              <p className="text-[#7D8590] text-xs mt-1">At least 6 characters</p>
-                            </div>
-
-                            <div>
-                              <label className="block text-[#E1E7EF] text-sm font-medium mb-2">
-                                Confirm New Password
-                              </label>
-                              <input
-                                type="password"
-                                value={passwordForm.confirmPassword}
-                                onChange={(e) => setPasswordForm({ ...passwordForm, confirmPassword: e.target.value })}
-                                minLength="6"
-                                required
-                                className="w-full px-4 py-3 bg-[#0E1217] border border-[#30363D] rounded-lg text-[#E1E7EF] placeholder-[#7D8590] focus:outline-none focus:border-[#667eea]"
-                              />
-                            </div>
-
-                            <button
-                              type="submit"
-                              disabled={saving}
-                              className="w-full py-3 px-6 bg-gradient-to-r from-[#667eea] to-[#764ba2] hover:from-[#5568d3] hover:to-[#6a4291] text-white font-semibold rounded-xl transition-all disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
-                            >
-                              <Lock size={20} />
-                              {saving ? 'Changing...' : 'Change Password'}
-                            </button>
-                          </form>
-                        )}
+                {activeTab === 'security' &&
+                  (isOAuth ? (
+                    <div className="flex items-start gap-3 rounded-xl border border-sky-500/30 bg-sky-500/10 p-5">
+                      <Info size={20} className="text-sky-400 flex-shrink-0 mt-0.5" />
+                      <div>
+                        <h3 className="font-semibold text-sky-300 mb-1">Signed in with Google</h3>
+                        <p className="text-sm text-muted">Your password is managed by your Google account.</p>
                       </div>
-                    )}
-
-                {/* Activity Tab */}
-                {activeTab === 'activity' && (
-                  <div className="space-y-4">
-                    <p className="text-[#7D8590] text-sm mb-4">
-                      Recent account activity and login history
-                    </p>
-
-                    {activities.length === 0 ? (
-                      <div className="text-center py-8 text-[#7D8590]">
-                        No activity recorded yet
+                    </div>
+                  ) : (
+                    <form onSubmit={handlePasswordChange} className="space-y-5 max-w-md">
+                      <div>
+                        <label htmlFor="pw-current" className="label">Current password</label>
+                        <PasswordInput
+                          id="pw-current"
+                          autoComplete="current-password"
+                          value={passwordForm.currentPassword}
+                          onChange={(e) => setPasswordForm({ ...passwordForm, currentPassword: e.target.value })}
+                          required
+                        />
                       </div>
-                    ) : (
-                      activities.map((activity) => (
-                        <div
-                          key={activity.id}
-                          className="bg-[#0E1217] border border-[#30363D] rounded-lg p-4 flex items-start justify-between"
-                        >
-                          <div>
-                            <h3 className="text-[#E1E7EF] font-medium capitalize">
-                              {activity.action.replace(/_/g, ' ')}
-                            </h3>
-                            {activity.description && (
-                              <p className="text-[#7D8590] text-sm mt-1">{activity.description}</p>
-                            )}
-                            {activity.ip_address && (
-                              <p className="text-[#7D8590] text-xs mt-1">IP: {activity.ip_address}</p>
-                            )}
+                      <div>
+                        <label htmlFor="pw-new" className="label">New password</label>
+                        <PasswordInput
+                          id="pw-new"
+                          autoComplete="new-password"
+                          value={passwordForm.newPassword}
+                          onChange={(e) => setPasswordForm({ ...passwordForm, newPassword: e.target.value })}
+                          required
+                        />
+                        <p className="text-xs text-subtle mt-1.5">At least 6 characters</p>
+                      </div>
+                      <div>
+                        <label htmlFor="pw-confirm" className="label">Confirm new password</label>
+                        <PasswordInput
+                          id="pw-confirm"
+                          autoComplete="new-password"
+                          value={passwordForm.confirmPassword}
+                          onChange={(e) => setPasswordForm({ ...passwordForm, confirmPassword: e.target.value })}
+                          required
+                        />
+                      </div>
+                      <button type="submit" disabled={saving} className="btn-primary">
+                        <Lock size={16} /> {saving ? 'Updating…' : 'Update password'}
+                      </button>
+                    </form>
+                  ))}
+
+                {activeTab === 'activity' &&
+                  (activities.length === 0 ? (
+                    <p className="text-center text-sm text-muted py-10">No activity recorded yet</p>
+                  ) : (
+                    <ol className="relative border-l border-line ml-2 space-y-5">
+                      {activities.map((a) => (
+                        <li key={a.id} className="pl-5">
+                          <span className="absolute -left-[5px] mt-1.5 h-2.5 w-2.5 rounded-full bg-brand ring-4 ring-surface" />
+                          <div className="flex flex-wrap items-baseline justify-between gap-x-3">
+                            <p className="text-sm font-medium text-fg capitalize">{String(a.action || '').replace(/_/g, ' ')}</p>
+                            <time className="text-xs text-subtle">
+                              {formatDate(a.created_at, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}
+                            </time>
                           </div>
-                          <span className="text-[#7D8590] text-xs whitespace-nowrap">
-                            {new Date(activity.created_at).toLocaleDateString()}
-                          </span>
-                        </div>
-                      ))
-                    )}
+                          {a.description && <p className="text-sm text-muted mt-0.5">{a.description}</p>}
+                          {a.ip_address && <p className="text-xs text-subtle mt-0.5">IP {a.ip_address}</p>}
+                        </li>
+                      ))}
+                    </ol>
+                  ))}
+
+                {activeTab === 'preferences' && (
+                  <div className="space-y-3">
+                    <Toggle
+                      title="Account notifications"
+                      description="Emails about activity on your account"
+                      checked={!!preferences.notifications}
+                      onChange={(v) => setPreferences({ ...preferences, notifications: v })}
+                    />
+                    <Toggle
+                      title="Newsletter"
+                      description="The latest QA articles and product updates"
+                      checked={!!preferences.newsletter}
+                      onChange={(v) => setPreferences({ ...preferences, newsletter: v })}
+                    />
+                    <Toggle
+                      title="Weekly digest"
+                      description="A summary of the week’s top articles"
+                      checked={!!preferences.weekly_digest}
+                      onChange={(v) => setPreferences({ ...preferences, weekly_digest: v })}
+                    />
+                    <div className="flex justify-end pt-2">
+                      <button onClick={handlePreferencesSave} disabled={saving} className="btn-primary">
+                        <Save size={16} /> {saving ? 'Saving…' : 'Save preferences'}
+                      </button>
+                    </div>
                   </div>
                 )}
 
-                {/* Preferences Tab */}
-                {activeTab === 'preferences' && (
-                  <div className="space-y-6">
-                    <p className="text-[#7D8590] text-sm mb-4">
-                      Manage your email notifications and preferences
+                {activeTab === 'danger' && (
+                  <div className="rounded-xl border border-red-500/30 bg-red-500/5 p-5 sm:p-6">
+                    <h3 className="text-lg font-semibold text-red-400 mb-1 flex items-center gap-2">
+                      <AlertCircle size={18} /> Delete account
+                    </h3>
+                    <p className="text-sm text-muted mb-5">
+                      This permanently deletes your account, bookmarks and comments. There’s no going back.
                     </p>
-
-                    <div className="space-y-4">
-                      <label className="flex items-center justify-between p-4 bg-[#0E1217] border border-[#30363D] rounded-lg cursor-pointer hover:border-[#667eea] transition-colors">
-                        <div>
-                          <h3 className="text-[#E1E7EF] font-medium">Email Notifications</h3>
-                          <p className="text-[#7D8590] text-sm">Receive notifications about your account activity</p>
-                        </div>
-                        <input
-                          type="checkbox"
-                          checked={preferences.notifications}
-                          onChange={(e) => setPreferences({ ...preferences, notifications: e.target.checked })}
-                          className="w-5 h-5"
-                        />
-                      </label>
-
-                      <label className="flex items-center justify-between p-4 bg-[#0E1217] border border-[#30363D] rounded-lg cursor-pointer hover:border-[#667eea] transition-colors">
-                        <div>
-                          <h3 className="text-[#E1E7EF] font-medium">Newsletter</h3>
-                          <p className="text-[#7D8590] text-sm">Get the latest QA articles and updates</p>
-                        </div>
-                        <input
-                          type="checkbox"
-                          checked={preferences.newsletter}
-                          onChange={(e) => setPreferences({ ...preferences, newsletter: e.target.checked })}
-                          className="w-5 h-5"
-                        />
-                      </label>
-
-                      <label className="flex items-center justify-between p-4 bg-[#0E1217] border border-[#30363D] rounded-lg cursor-pointer hover:border-[#667eea] transition-colors">
-                        <div>
-                          <h3 className="text-[#E1E7EF] font-medium">Weekly Digest</h3>
-                          <p className="text-[#7D8590] text-sm">Summary of top articles every week</p>
-                        </div>
-                        <input
-                          type="checkbox"
-                          checked={preferences.weekly_digest}
-                          onChange={(e) => setPreferences({ ...preferences, weekly_digest: e.target.checked })}
-                          className="w-5 h-5"
-                        />
-                      </label>
-                    </div>
-
+                    <label htmlFor="del-confirm" className="label">
+                      Type <span className="font-mono text-red-400">DELETE</span> to confirm
+                    </label>
+                    <input
+                      id="del-confirm"
+                      value={deleteConfirmation}
+                      onChange={(e) => setDeleteConfirmation(e.target.value)}
+                      placeholder="DELETE"
+                      className="input focus:border-red-500 focus:ring-red-500/20 mb-4"
+                    />
                     <button
-                      onClick={handlePreferencesUpdate}
-                      disabled={saving}
-                      className="w-full py-3 px-6 bg-gradient-to-r from-[#667eea] to-[#764ba2] hover:from-[#5568d3] hover:to-[#6a4291] text-white font-semibold rounded-xl transition-all disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
+                      onClick={handleDeleteAccount}
+                      disabled={deleteConfirmation !== 'DELETE' || deleting}
+                      className="btn-danger w-full sm:w-auto"
                     >
-                      <Save size={20} />
-                      {saving ? 'Saving...' : 'Save Preferences'}
+                      <Trash2 size={16} /> {deleting ? 'Deleting…' : 'Delete my account'}
                     </button>
                   </div>
                 )}
-
-                {/* Danger Zone Tab */}
-                {activeTab === 'danger' && (
-                  <div className="space-y-6">
-                    <div className="bg-red-500/10 border border-red-500/30 rounded-xl p-6">
-                      <h3 className="text-xl font-semibold text-red-400 mb-2 flex items-center gap-2">
-                        <AlertCircle size={20} />
-                        Delete Account
-                      </h3>
-                      <p className="text-[#7D8590] mb-4">
-                        Once you delete your account, there is no going back. Please be certain.
-                      </p>
-
-                      <div className="space-y-4">
-                        <div>
-                          <label className="block text-[#E1E7EF] text-sm font-medium mb-2">
-                            Type DELETE to confirm
-                          </label>
-                          <input
-                            type="text"
-                            value={deleteConfirmation}
-                            onChange={(e) => setDeleteConfirmation(e.target.value)}
-                            placeholder="Type DELETE"
-                            className="w-full px-4 py-3 bg-[#0E1217] border border-[#30363D] rounded-lg text-[#E1E7EF] placeholder-[#7D8590] focus:outline-none focus:border-red-500"
-                          />
-                        </div>
-
-                        <div className="flex gap-3">
-                          <button
-                            onClick={() => setDeleteConfirmation('')}
-                            className="flex-1 px-4 py-3 bg-[#21262D] hover:bg-[#30363D] text-[#E1E7EF] font-medium rounded-lg transition-colors"
-                          >
-                            Cancel
-                          </button>
-                          <button
-                            onClick={handleDeleteAccount}
-                            disabled={deleteConfirmation !== 'DELETE' || deleting}
-                            className="flex-1 px-4 py-3 bg-red-600 hover:bg-red-700 text-white font-semibold rounded-lg transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-                          >
-                            {deleting ? 'Deleting...' : 'Delete My Account'}
-                          </button>
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-                )}
               </div>
-            </div>
+            </section>
           </div>
-        </div>
-      </div>
+        )}
+      </main>
     </div>
   );
 }

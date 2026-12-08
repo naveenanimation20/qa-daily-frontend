@@ -1,57 +1,57 @@
-import { useState } from 'react';
-import { Mail, Lock, User, AlertCircle, CheckCircle } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { Mail, User, AlertCircle, CheckCircle2, Send } from 'lucide-react';
 import ForgotPassword from './ForgotPassword';
+import AuthLayout from './ui/AuthLayout';
+import PasswordInput from './ui/PasswordInput';
+import { API_BASE_URL } from '../services/api';
+
+const BACKEND_ORIGIN = new URL(API_BASE_URL).origin;
+
+function isInAppBrowser() {
+  if (typeof navigator === 'undefined') return false;
+  const ua = navigator.userAgent || '';
+  return /FBAN|FBAV|Instagram|LinkedInApp|Twitter|; wv\)/i.test(ua);
+}
 
 export default function Login({ onLogin, onShowTerms, onShowPrivacy }) {
   const [showForgotPassword, setShowForgotPassword] = useState(false);
-  const BACKEND_URL = import.meta.env.VITE_API_URL || 'https://qa-daily-backend-production-95b9.up.railway.app';
   const [isSignup, setIsSignup] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState('');
   const [successMessage, setSuccessMessage] = useState('');
-
-  // NEW: Email verification states
   const [requiresVerification, setRequiresVerification] = useState(false);
   const [unverifiedEmail, setUnverifiedEmail] = useState('');
   const [isResending, setIsResending] = useState(false);
+  const [formData, setFormData] = useState({ name: '', email: '', password: '' });
+  const cleanupRef = useRef(null);
 
-  const [formData, setFormData] = useState({
-    name: '',
-    email: '',
-    password: ''
-  });
+  useEffect(() => () => cleanupRef.current?.(), []);
 
-  const handleInputChange = (e) => {
-    setFormData({
-      ...formData,
-      [e.target.name]: e.target.value
-    });
+  const switchMode = (signup) => {
+    setIsSignup(signup);
     setError('');
     setSuccessMessage('');
+    setRequiresVerification(false);
   };
 
-  // NEW: Resend verification email
+  const handleInputChange = (e) => {
+    setFormData((prev) => ({ ...prev, [e.target.name]: e.target.value }));
+    setError('');
+  };
+
   const handleResendVerification = async () => {
     setIsResending(true);
     setError('');
     setSuccessMessage('');
-
     try {
-      const response = await fetch(`${BACKEND_URL}/api/auth/resend-verification`, {
+      const response = await fetch(`${API_BASE_URL}/api/auth/resend-verification`, {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json'
-        },
-        body: JSON.stringify({ email: unverifiedEmail })
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email: unverifiedEmail }),
       });
-
-      const data = await response.json();
-
-      if (!response.ok) {
-        throw new Error(data.error || 'Failed to resend verification email');
-      }
-
-      setSuccessMessage('✅ Verification email sent! Please check your inbox.');
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(data.error || 'Failed to resend verification email');
+      setSuccessMessage('Verification email sent! Please check your inbox.');
     } catch (err) {
       setError(err.message);
     } finally {
@@ -59,21 +59,12 @@ export default function Login({ onLogin, onShowTerms, onShowPrivacy }) {
     }
   };
 
-  const handleEmailAuth = async () => {
-    if (!formData.email || !formData.password) {
-      setError('Please fill in all fields');
-      return;
-    }
-
-    if (isSignup && !formData.name) {
-      setError('Please enter your name');
-      return;
-    }
-
-    if (formData.password.length < 6) {
-      setError('Password must be at least 6 characters');
-      return;
-    }
+  const handleEmailAuth = async (e) => {
+    e.preventDefault();
+    const email = formData.email.trim();
+    if (!email || !formData.password) return setError('Please fill in all fields');
+    if (isSignup && !formData.name.trim()) return setError('Please enter your name');
+    if (formData.password.length < 6) return setError('Password must be at least 6 characters');
 
     setIsLoading(true);
     setError('');
@@ -82,370 +73,265 @@ export default function Login({ onLogin, onShowTerms, onShowPrivacy }) {
 
     try {
       const endpoint = isSignup ? '/api/auth/register' : '/api/auth/login';
-      const response = await fetch(`${BACKEND_URL}${endpoint}`, {
+      const response = await fetch(`${API_BASE_URL}${endpoint}`, {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json'
-        },
-        body: JSON.stringify(formData)
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ...formData, email, name: formData.name.trim() }),
       });
-
-      const data = await response.json();
+      const data = await response.json().catch(() => ({}));
 
       if (!response.ok) {
-        // Check if it's a verification error
         if (data.requiresVerification) {
           setRequiresVerification(true);
-          setUnverifiedEmail(data.email || formData.email);
-          setError('📧 Please verify your email address before logging in.');
-          setIsLoading(false);
+          setUnverifiedEmail(data.email || email);
+          setError('Please verify your email address before logging in.');
           return;
         }
         throw new Error(data.error || 'Authentication failed');
       }
 
-      // Handle successful signup (requires verification)
       if (isSignup && data.requiresVerification) {
-        setSuccessMessage('🎉 Account created! Please check your email to verify your account.');
+        setSuccessMessage('Account created! Check your email to verify your account.');
         setRequiresVerification(true);
-        setUnverifiedEmail(data.email || formData.email);
+        setUnverifiedEmail(data.email || email);
         setFormData({ name: '', email: '', password: '' });
-        setIsLoading(false);
         return;
       }
 
-      // Handle successful login
       if (data.token && data.user) {
         localStorage.setItem('token', data.token);
         localStorage.setItem('user', JSON.stringify(data.user));
         onLogin(data.user);
+      } else {
+        throw new Error('Unexpected response from server');
       }
     } catch (err) {
-      setError(err.message);
+      setError(err.message || 'Something went wrong');
     } finally {
       setIsLoading(false);
     }
   };
 
   const handleSocialLogin = (provider) => {
-    setIsLoading(true);
     setError('');
     setSuccessMessage('');
-
-    const width = 600;
-    const height = 700;
+    const width = 520;
+    const height = 680;
     const left = window.screenX + (window.outerWidth - width) / 2;
     const top = window.screenY + (window.outerHeight - height) / 2;
-
     const popup = window.open(
-      `${BACKEND_URL}/api/auth/${provider}`,
-      'OAuth Login',
+      `${API_BASE_URL}/api/auth/${provider}`,
+      'qa-daily-oauth',
       `width=${width},height=${height},left=${left},top=${top}`
     );
 
-    const handleMessage = (event) => {
-      const { type, token, user } = event.data;
+    if (!popup) {
+      setError('Pop-up was blocked. Please allow pop-ups for this site and try again.');
+      return;
+    }
+    setIsLoading(true);
 
-      if (type === 'oauth_success' && token && user) {
-        localStorage.setItem('token', token);
-        localStorage.setItem('user', JSON.stringify(user));
-        onLogin(user);
-        popup?.close();
-        window.removeEventListener('message', handleMessage);
-        setIsLoading(false);
-      }
+    let done = false;
+    const cleanup = () => {
+      window.removeEventListener('message', handleMessage);
+      clearInterval(timer);
+      cleanupRef.current = null;
     };
 
-    window.addEventListener('message', handleMessage);
-
-    const checkPopup = setInterval(() => {
-      if (popup?.closed) {
-        clearInterval(checkPopup);
-        window.removeEventListener('message', handleMessage);
-        setIsLoading(false);
-        const token = localStorage.getItem('token');
-        if (!token) {
-          setError('Login was cancelled');
+    function handleMessage(event) {
+      // Only trust messages from our backend or our own origin.
+      if (event.origin !== BACKEND_ORIGIN && event.origin !== window.location.origin) return;
+      const { type, token, user } = event.data || {};
+      if (type === 'oauth_success' && token && user) {
+        done = true;
+        localStorage.setItem('token', token);
+        localStorage.setItem('user', JSON.stringify(user));
+        cleanup();
+        try {
+          popup.close();
+        } catch {
+          /* ignore */
         }
+        setIsLoading(false);
+        onLogin(user);
+      }
+    }
+
+    const timer = setInterval(() => {
+      if (popup.closed) {
+        cleanup();
+        setIsLoading(false);
+        if (!done && !localStorage.getItem('token')) setError('Login was cancelled');
       }
     }, 500);
+
+    window.addEventListener('message', handleMessage);
+    cleanupRef.current = cleanup;
   };
 
-  // Add this function before the return statement
-function isInAppBrowser() {
-  if (typeof window === 'undefined') return false;
-  
-  const ua = navigator.userAgent || navigator.vendor || window.opera;
-  
-  // Check for common in-app browsers
   return (
-    (ua.indexOf('FBAN') > -1) ||      // Facebook
-    (ua.indexOf('FBAV') > -1) ||      // Facebook
-    (ua.indexOf('Instagram') > -1) || // Instagram
-    (ua.indexOf('LinkedIn') > -1) ||  // LinkedIn
-    (ua.indexOf('Twitter') > -1) ||   // Twitter
-    ua.includes('wv')                  // Generic WebView
-  );
-};
-
-  return (
-  <div className="min-h-screen bg-gradient-to-br from-[#0E1217] via-[#161B22] to-[#0E1217] flex items-center justify-center p-4">
-    <div className="max-w-md w-full">
-      {/* Logo & Title */}
-      <div className="text-center mb-8">
-        <h1 className="text-4xl font-bold text-white mb-2">
-          QA <span className="text-transparent bg-clip-text bg-gradient-to-r from-[#667eea] to-[#764ba2]">Daily</span>
-        </h1>
-        <p className="text-[#7D8590] text-lg">
-          Your daily dose of QA & Testing articles
-        </p>
-      </div>
-
-      {/* In-App Browser Warning */}
+    <AuthLayout
+      subtitle="Your daily dose of QA & testing articles"
+      footer={
+        <button onClick={() => switchMode(!isSignup)} className="text-sm text-muted hover:text-fg transition-colors">
+          {isSignup ? 'Already have an account? ' : 'New to QA Daily? '}
+          <span className="font-semibold text-brand-soft">{isSignup ? 'Sign in' : 'Create an account'}</span>
+        </button>
+      }
+    >
       {isInAppBrowser() && (
-        <div className="mb-6 p-4 bg-yellow-500/10 border border-yellow-500/30 rounded-lg">
-          <div className="flex items-start gap-3">
-            <svg className="w-6 h-6 text-yellow-400 flex-shrink-0 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
-            </svg>
-            <div>
-              <p className="text-yellow-400 font-semibold text-sm mb-1">
-                Opening from LinkedIn or Social Media?
-              </p>
-              <p className="text-[#7D8590] text-sm">
-                Tap the <strong className="text-[#E1E7EF]">three dots (...)</strong> at the top right and select{' '}
-                <strong className="text-[#E1E7EF]">"Open in Browser"</strong> to sign in with Google.
-              </p>
-            </div>
-          </div>
+        <div className="mb-5 rounded-xl border border-amber-500/30 bg-amber-500/10 p-3.5 text-sm">
+          <p className="font-semibold text-amber-300 mb-1">Opened from a social app?</p>
+          <p className="text-muted">
+            Tap the <strong className="text-fg">⋯ menu</strong> and choose <strong className="text-fg">Open in browser</strong> to
+            sign in with Google.
+          </p>
         </div>
       )}
 
-      {/* Login/Signup Card */}
-      <div className="bg-[#161B22] border border-[#30363D] rounded-2xl p-8 shadow-2xl">
-        {/* Toggle Tabs */}
-        <div className="flex gap-2 mb-6 bg-[#0E1217] p-1 rounded-lg">
+      <div role="tablist" className="grid grid-cols-2 gap-1 p-1 mb-6 rounded-xl bg-canvas border border-line">
+        {[
+          ['Sign in', false],
+          ['Sign up', true],
+        ].map(([label, signup]) => (
           <button
-            onClick={() => {
-              setIsSignup(false);
-              setError('');
-              setSuccessMessage('');
-              setRequiresVerification(false);
-            }}
-            className={`flex-1 py-2 px-4 rounded-md font-semibold transition-all ${
-              !isSignup
-                ? 'bg-[#667eea] text-white'
-                : 'text-[#7D8590] hover:text-white'
+            key={label}
+            role="tab"
+            aria-selected={isSignup === signup}
+            onClick={() => switchMode(signup)}
+            className={`py-2 rounded-lg text-sm font-semibold transition-all ${
+              isSignup === signup ? 'bg-raised text-fg shadow' : 'text-muted hover:text-fg'
             }`}
           >
-            Login
+            {label}
           </button>
-          <button
-            onClick={() => {
-              setIsSignup(true);
-              setError('');
-              setSuccessMessage('');
-              setRequiresVerification(false);
-            }}
-            className={`flex-1 py-2 px-4 rounded-md font-semibold transition-all ${
-              isSignup
-                ? 'bg-[#667eea] text-white'
-                : 'text-[#7D8590] hover:text-white'
-            }`}
-          >
-            Sign Up
+        ))}
+      </div>
+
+      <button
+        type="button"
+        onClick={() => handleSocialLogin('google')}
+        disabled={isLoading}
+        className="btn w-full bg-white text-gray-900 hover:bg-gray-100 py-3"
+      >
+        <svg className="w-5 h-5" viewBox="0 0 24 24" aria-hidden="true">
+          <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" />
+          <path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z" />
+          <path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z" />
+          <path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z" />
+        </svg>
+        Continue with Google
+      </button>
+
+      <div className="relative my-6">
+        <div className="absolute inset-0 flex items-center">
+          <div className="w-full border-t border-line" />
+        </div>
+        <div className="relative flex justify-center">
+          <span className="px-3 bg-surface text-xs uppercase tracking-wider text-subtle">or with email</span>
+        </div>
+      </div>
+
+      {successMessage && (
+        <div className="alert-success mb-4" role="status">
+          <CheckCircle2 size={18} className="flex-shrink-0 mt-0.5" />
+          {successMessage}
+        </div>
+      )}
+      {error && (
+        <div className="alert-error mb-4" role="alert">
+          <AlertCircle size={18} className="flex-shrink-0 mt-0.5" />
+          {error}
+        </div>
+      )}
+      {requiresVerification && (
+        <div className="mb-4 rounded-xl border border-amber-500/30 bg-amber-500/10 p-3.5">
+          <p className="text-sm text-amber-200 mb-3">Didn’t get the email? Check spam, or send it again.</p>
+          <button onClick={handleResendVerification} disabled={isResending} className="btn-secondary btn-sm w-full">
+            <Send size={14} />
+            {isResending ? 'Sending…' : 'Resend verification email'}
           </button>
         </div>
+      )}
 
-        <h2 className="text-2xl font-semibold text-white mb-6 text-center">
-          {isSignup ? 'Create Account' : 'Welcome Back'}
-        </h2>
-
-        {/* Success Message */}
-        {successMessage && (
-          <div className="mb-4 p-4 bg-green-500/10 border border-green-500/30 rounded-lg flex items-start gap-3">
-            <CheckCircle className="text-green-400 flex-shrink-0 mt-0.5" size={20} />
-            <p className="text-green-400 text-sm">{successMessage}</p>
-          </div>
-        )}
-
-        {/* Error Message */}
-        {error && (
-          <div className="mb-4 p-4 bg-red-500/10 border border-red-500/30 rounded-lg flex items-start gap-3">
-            <AlertCircle className="text-red-400 flex-shrink-0 mt-0.5" size={20} />
-            <p className="text-red-400 text-sm">{error}</p>
-          </div>
-        )}
-
-        {/* Resend Verification Button */}
-        {requiresVerification && (
-          <div className="mb-4 p-4 bg-yellow-500/10 border border-yellow-500/30 rounded-lg">
-            <p className="text-yellow-400 text-sm mb-3">
-              📧 Didn't receive the email? Check your spam folder or resend verification.
-            </p>
-            <button
-              onClick={handleResendVerification}
-              disabled={isResending}
-              className="w-full bg-[#667eea] hover:bg-[#5568d3] text-white font-semibold py-2 px-4 rounded-lg transition-all disabled:opacity-50 disabled:cursor-not-allowed"
-            >
-              {isResending ? 'Sending...' : '📨 Resend Verification Email'}
-            </button>
-          </div>
-        )}
-
-        {/* Email/Password Form */}
-        <div className="space-y-4 mb-6">
-          {isSignup && (
-            <div>
-              <label className="block text-[#7D8590] text-sm font-medium mb-2">
-                Full Name
-              </label>
-              <div className="relative">
-                <User className="absolute left-3 top-1/2 transform -translate-y-1/2 text-[#7D8590]" size={20} />
-                <input
-                  type="text"
-                  name="name"
-                  value={formData.name}
-                  onChange={handleInputChange}
-                  placeholder="John Doe"
-                  className="w-full bg-[#0E1217] border border-[#30363D] rounded-lg py-3 px-12 text-white placeholder-[#7D8590] focus:outline-none focus:border-[#667eea] transition-colors"
-                />
-              </div>
-            </div>
-          )}
-
+      <form onSubmit={handleEmailAuth} className="space-y-4" noValidate>
+        {isSignup && (
           <div>
-            <label className="block text-[#7D8590] text-sm font-medium mb-2">
-              Email Address
-            </label>
+            <label htmlFor="login-name" className="label">Full name</label>
             <div className="relative">
-              <Mail className="absolute left-3 top-1/2 transform -translate-y-1/2 text-[#7D8590]" size={20} />
+              <User size={18} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-subtle pointer-events-none" />
               <input
-                type="email"
-                name="email"
-                value={formData.email}
+                id="login-name"
+                name="name"
+                autoComplete="name"
+                value={formData.name}
                 onChange={handleInputChange}
-                placeholder="you@example.com"
-                className="w-full bg-[#0E1217] border border-[#30363D] rounded-lg py-3 px-12 text-white placeholder-[#7D8590] focus:outline-none focus:border-[#667eea] transition-colors"
+                placeholder="Jane Doe"
+                className="input pl-11"
               />
             </div>
           </div>
+        )}
 
-          <div>
-            <label className="block text-[#7D8590] text-sm font-medium mb-2">
-              Password
-            </label>
-            <div className="relative">
-              <Lock className="absolute left-3 top-1/2 transform -translate-y-1/2 text-[#7D8590]" size={20} />
-              <input
-                type="password"
-                name="password"
-                value={formData.password}
-                onChange={handleInputChange}
-                placeholder="••••••••"
-                className="w-full bg-[#0E1217] border border-[#30363D] rounded-lg py-3 px-12 text-white placeholder-[#7D8590] focus:outline-none focus:border-[#667eea] transition-colors"
-              />
-            </div>
-            {isSignup && (
-              <p className="text-[#7D8590] text-xs mt-1">
-                At least 6 characters
-              </p>
-            )}
+        <div>
+          <label htmlFor="login-email" className="label">Email</label>
+          <div className="relative">
+            <Mail size={18} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-subtle pointer-events-none" />
+            <input
+              id="login-email"
+              type="email"
+              name="email"
+              autoComplete="email"
+              value={formData.email}
+              onChange={handleInputChange}
+              placeholder="you@example.com"
+              className="input pl-11"
+            />
           </div>
+        </div>
 
-          {/* Forgot Password Link */}
-          {!isSignup && (
-            <div className="flex justify-end">
+        <div>
+          <div className="flex items-center justify-between mb-2">
+            <label htmlFor="login-password" className="text-sm font-medium text-fg">Password</label>
+            {!isSignup && (
               <button
                 type="button"
                 onClick={() => setShowForgotPassword(true)}
-                className="text-[#667eea] hover:text-[#764ba2] text-sm transition-colors"
+                className="text-xs font-medium text-brand-soft hover:underline"
               >
                 Forgot password?
               </button>
-            </div>
-          )}
-
-          <button
-            onClick={handleEmailAuth}
-            disabled={isLoading}
-            className="w-full bg-gradient-to-r from-[#667eea] to-[#764ba2] hover:from-[#5568d3] hover:to-[#6a4291] text-white font-semibold py-3 px-6 rounded-xl transition-all duration-200 disabled:opacity-50 disabled:cursor-not-allowed"
-          >
-            {isLoading ? 'Please wait...' : (isSignup ? 'Create Account' : 'Sign In')}
-          </button>
-        </div>
-
-        {/* Divider */}
-        <div className="relative mb-6">
-          <div className="absolute inset-0 flex items-center">
-            <div className="w-full border-t border-[#30363D]"></div>
+            )}
           </div>
-          <div className="relative flex justify-center text-sm">
-            <span className="px-4 bg-[#161B22] text-[#7D8590]">Or continue with</span>
-          </div>
+          <PasswordInput
+            id="login-password"
+            name="password"
+            autoComplete={isSignup ? 'new-password' : 'current-password'}
+            value={formData.password}
+            onChange={handleInputChange}
+            placeholder="••••••••"
+          />
+          {isSignup && <p className="text-xs text-subtle mt-1.5">At least 6 characters</p>}
         </div>
 
-        {/* Social Login Buttons - Google Only */}
-        <div className="space-y-3">
-          <button
-            onClick={() => handleSocialLogin('google')}
-            disabled={isLoading}
-            className="w-full flex items-center justify-center gap-3 bg-white hover:bg-gray-100 text-gray-900 font-semibold py-3 px-6 rounded-xl transition-all duration-200 group disabled:opacity-50 disabled:cursor-not-allowed"
-          >
-            <svg className="w-5 h-5 group-hover:scale-110 transition-transform" viewBox="0 0 24 24">
-              <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/>
-              <path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/>
-              <path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z"/>
-              <path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"/>
-            </svg>
-            <span>Google</span>
-          </button>
-        </div>
-
-        <p className="text-xs text-[#7D8590] text-center mt-6">
-          By continuing, you agree to our{' '}
-          <button
-            type="button"
-            onClick={onShowTerms}
-            className="text-[#667eea] hover:underline"
-          >
-            Terms
-          </button>
-          {' & '}
-          <button
-            type="button"
-            onClick={onShowPrivacy}
-            className="text-[#667eea] hover:underline"
-          >
-            Privacy Policy
-          </button>
-        </p>
-      </div>
-
-      {/* Quick Switch Link */}
-      <div className="text-center mt-4">
-        <button
-          onClick={() => {
-            setIsSignup(!isSignup);
-            setError('');
-            setSuccessMessage('');
-            setRequiresVerification(false);
-          }}
-          className="text-[#7D8590] hover:text-[#667eea] text-sm transition-colors"
-        >
-          {isSignup ? 'Already have an account? ' : "Don't have an account? "}
-          <span className="font-semibold text-[#667eea]">
-            {isSignup ? 'Sign In' : 'Sign Up'}
-          </span>
+        <button type="submit" disabled={isLoading} className="btn-primary w-full py-3">
+          {isLoading ? 'Please wait…' : isSignup ? 'Create account' : 'Sign in'}
         </button>
-      </div>
-    </div>
+      </form>
 
-    {/* Forgot Password Modal */}
-    <ForgotPassword
-      isOpen={showForgotPassword}
-      onClose={() => setShowForgotPassword(false)}
-    />
-  </div>
-);
+      <p className="text-xs text-subtle text-center mt-6">
+        By continuing, you agree to our{' '}
+        <button type="button" onClick={onShowTerms} className="text-muted underline-offset-2 hover:text-fg hover:underline">
+          Terms
+        </button>{' '}
+        and{' '}
+        <button type="button" onClick={onShowPrivacy} className="text-muted underline-offset-2 hover:text-fg hover:underline">
+          Privacy Policy
+        </button>
+        .
+      </p>
+
+      <ForgotPassword isOpen={showForgotPassword} onClose={() => setShowForgotPassword(false)} />
+    </AuthLayout>
+  );
 }

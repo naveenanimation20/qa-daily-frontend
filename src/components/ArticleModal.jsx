@@ -1,476 +1,314 @@
-console.log('🚀 Using FIXED ArticleModal version');
-import { useState, useEffect } from 'react';
-import { ExternalLink, X, ChevronUp, ChevronDown, MessageSquare, Copy, Check } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { ArrowUpRight, X, ArrowBigUp, ArrowBigDown, MessageSquare, Link2, Check, Calendar } from 'lucide-react';
+import Modal from './ui/Modal';
+import Avatar from './ui/Avatar';
 import CommentSection from './CommentSection';
 import BookmarkButton from './BookmarkButton';
 import ProfileHoverCard from './ProfileHoverCard';
 import api from '../services/api';
+import toast from '../utils/toast';
+import { formatDate, getArticleDate, getArticleUrl, getSourceName } from '../utils/format';
 
-const API_BASE_URL = import.meta.env.VITE_API_URL || 'https://qa-daily-backend-production-95b9.up.railway.app/api';
+const SHARE_TARGETS = [
+  {
+    id: 'linkedin',
+    label: 'LinkedIn',
+    color: 'text-[#0A66C2]',
+    path: 'M20.447 20.452h-3.554v-5.569c0-1.328-.027-3.037-1.852-3.037-1.853 0-2.136 1.445-2.136 2.939v5.667H9.351V9h3.414v1.561h.046c.477-.9 1.637-1.85 3.37-1.85 3.601 0 4.267 2.37 4.267 5.455v6.286zM5.337 7.433a2.062 2.062 0 1 1 0-4.125 2.062 2.062 0 0 1 0 4.125zM7.119 20.452H3.555V9h3.564v11.452zM22.225 0H1.771C.792 0 0 .774 0 1.729v20.542C0 23.227.792 24 1.771 24h20.451C23.2 24 24 23.227 24 22.271V1.729C24 .774 23.2 0 22.222 0h.003z',
+  },
+  {
+    id: 'twitter',
+    label: 'X',
+    color: 'text-fg',
+    path: 'M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z',
+  },
+  {
+    id: 'whatsapp',
+    label: 'WhatsApp',
+    color: 'text-[#25D366]',
+    path: 'M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413Z',
+  },
+  {
+    id: 'facebook',
+    label: 'Facebook',
+    color: 'text-[#1877F2]',
+    path: 'M24 12.073c0-6.627-5.373-12-12-12s-12 5.373-12 12c0 5.99 4.388 10.954 10.125 11.854v-8.385H7.078v-3.47h3.047V9.43c0-3.007 1.792-4.669 4.533-4.669 1.312 0 2.686.235 2.686.235v2.953H15.83c-1.491 0-1.956.925-1.956 1.874v2.25h3.328l-.532 3.47h-2.796v8.385C19.612 23.027 24 18.062 24 12.073z',
+  },
+];
+
+const normalizeVote = (v) => (v === 'upvote' ? 'up' : v === 'downvote' ? 'down' : v || null);
 
 export default function ArticleModal({ article, currentUser, isOpen, onClose, onArticleUpdate }) {
   const [copied, setCopied] = useState(false);
-  const [userVote, setUserVote] = useState(null);
-  const [localUpvotes, setLocalUpvotes] = useState(article?.upvotes || 0);
-  const [localDownvotes, setLocalDownvotes] = useState(article?.downvotes || 0);
-  const [localCommentCount, setLocalCommentCount] = useState(article?.comment_count || 0);
+  const [userVote, setUserVote] = useState(normalizeVote(article?.userVote));
+  const [upvotes, setUpvotes] = useState(article?.upvotes || 0);
+  const [downvotes, setDownvotes] = useState(article?.downvotes || 0);
+  const [commentCount, setCommentCount] = useState(article?.comment_count || 0);
   const [isVoting, setIsVoting] = useState(false);
-  const [qaShareUrl, setQaShareUrl] = useState(null);
+  const [shareUrl, setShareUrl] = useState(null);
+  const [imgFailed, setImgFailed] = useState(false);
 
   useEffect(() => {
-    setLocalUpvotes(article?.upvotes || 0);
-    setLocalDownvotes(article?.downvotes || 0);
-    setLocalCommentCount(article?.comment_count || 0);
-    setUserVote(article?.userVote || null);
+    setUpvotes(article?.upvotes || 0);
+    setDownvotes(article?.downvotes || 0);
+    setCommentCount(article?.comment_count || 0);
+    setUserVote(normalizeVote(article?.userVote));
+    setImgFailed(false);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [article?.id]);
 
   useEffect(() => {
-    if (article?.id && isOpen) {
-      fetchQaShareUrl();
-    }
-  }, [article?.id, isOpen]);
-
-  const fetchQaShareUrl = async () => {
-    try {
-      const data = await api.getArticleShareUrl(article.id);
-      setQaShareUrl(data.shareUrl);
-      api.trackArticleView(article.id, document.referrer).catch(() => {});
-    } catch (error) {
-      console.error('Error fetching share URL:', error);
-      setQaShareUrl(article.url || article.link);
-    }
-  };
-
-
-  useEffect(() => {
-    if (!isOpen) return;
-    
-    const scrollY = window.scrollY;
-    document.body.style.overflow = 'hidden';
-    document.body.style.position = 'fixed';
-    document.body.style.top = `-${scrollY}px`;
-    document.body.style.width = '100%';
-    
+    if (!article?.id || !isOpen) return undefined;
+    let cancelled = false;
+    api
+      .getArticleShareUrl(article.id)
+      .then((data) => {
+        if (!cancelled) setShareUrl(data.qaShareUrl || data.shareUrl || data.shareUrls?.copy || null);
+      })
+      .catch(() => {});
+    api.trackArticleView(article.id, document.referrer || null);
     return () => {
-      document.body.style.overflow = '';
-      document.body.style.position = '';
-      document.body.style.top = '';
-      document.body.style.width = '';
-      window.scrollTo(0, scrollY);
+      cancelled = true;
     };
-  }, [isOpen]);
-
-  useEffect(() => {
-    if (!isOpen) return;
-    
-    const handleEsc = (e) => {
-      if (e.key === 'Escape') onClose();
-    };
-    document.addEventListener('keydown', handleEsc);
-    return () => document.removeEventListener('keydown', handleEsc);
-  }, [isOpen, onClose]);
+  }, [article?.id, isOpen]);
 
   if (!isOpen || !article) return null;
 
-const handleVote = async (voteType) => {
-  if (isVoting) return;
-  setIsVoting(true);
+  const articleUrl = getArticleUrl(article);
+  const displaySource = getSourceName(article);
+  const authorName = article.author || article.submitter_name || displaySource;
+  const authorImage = article.author_profile_image || article.submitter_profile_image || null;
+  const authorId = article.author_id || article.submitter_id;
+  const image = !imgFailed && (article.image_url || article.image);
+  const linkToShare = shareUrl || articleUrl;
+  const date = getArticleDate(article);
 
-  const previousVote = userVote;
-  const previousUpvotes = localUpvotes;
-  const previousDownvotes = localDownvotes;
+  const pushUpdate = (patch) =>
+    onArticleUpdate?.({ ...article, upvotes, downvotes, comment_count: commentCount, ...patch });
 
-  let newUpvotes = localUpvotes;
-  let newDownvotes = localDownvotes;
-  let newUserVote = userVote;
-  
-  if (userVote === voteType) {
-    newUserVote = null;
-    if (voteType === 'up') {
-      newUpvotes = localUpvotes - 1;
-    } else {
-      newDownvotes = localDownvotes - 1;
+  const handleVote = async (voteType) => {
+    if (isVoting) return;
+    if (!currentUser) {
+      toast.info('Log in to vote on articles');
+      return;
     }
-  } else {
-    if (userVote === 'up') {
-      newUpvotes = localUpvotes - 1;
-    } else if (userVote === 'down') {
-      newDownvotes = localDownvotes - 1;
-    }
-    
-    newUserVote = voteType;
-    if (voteType === 'up') {
-      newUpvotes = newUpvotes + 1;
-    } else {
-      newDownvotes = newDownvotes + 1;
-    }
-  }
+    setIsVoting(true);
 
-  setUserVote(newUserVote);
-  setLocalUpvotes(newUpvotes);
-  setLocalDownvotes(newDownvotes);
+    const prev = { userVote, upvotes, downvotes };
+    let nextUp = upvotes;
+    let nextDown = downvotes;
+    if (userVote === 'up') nextUp -= 1;
+    if (userVote === 'down') nextDown -= 1;
+    const nextVote = userVote === voteType ? null : voteType;
+    if (nextVote === 'up') nextUp += 1;
+    if (nextVote === 'down') nextDown += 1;
 
-  if (onArticleUpdate) {
-    onArticleUpdate({
-      ...article,
-      upvotes: newUpvotes,
-      downvotes: newDownvotes,
-      comment_count: localCommentCount
-    });
-  }
+    setUserVote(nextVote);
+    setUpvotes(Math.max(0, nextUp));
+    setDownvotes(Math.max(0, nextDown));
 
-  try {
-    // ✅ Use api service - it handles the correct path
-    const data = await api.voteOnArticle(article.id, newUserVote);
-    
-    setLocalUpvotes(data.upvotes);
-    setLocalDownvotes(data.downvotes);
-    
-    if (onArticleUpdate) {
-      onArticleUpdate({
-        ...article,
-        upvotes: data.upvotes,
-        downvotes: data.downvotes,
-        comment_count: localCommentCount
-      });
+    try {
+      const data = await api.voteOnArticle(article.id, nextVote);
+      const up = data?.upvotes ?? nextUp;
+      const down = data?.downvotes ?? nextDown;
+      setUpvotes(up);
+      setDownvotes(down);
+      pushUpdate({ upvotes: up, downvotes: down, userVote: nextVote });
+    } catch (error) {
+      setUserVote(prev.userVote);
+      setUpvotes(prev.upvotes);
+      setDownvotes(prev.downvotes);
+      toast.error('Failed to save vote. Please try again.');
+    } finally {
+      setIsVoting(false);
     }
-  } catch (error) {
-    console.error('Error saving vote:', error);
-    
-    setUserVote(previousVote);
-    setLocalUpvotes(previousUpvotes);
-    setLocalDownvotes(previousDownvotes);
-    
-    if (onArticleUpdate) {
-      onArticleUpdate({
-        ...article,
-        upvotes: previousUpvotes,
-        downvotes: previousDownvotes,
-        comment_count: localCommentCount
-      });
-    }
-    
-    alert('Failed to save vote. Please try again.');
-  } finally {
-    setIsVoting(false);
-  }
-};
+  };
 
-  const handleCommentCountChange = (newCount) => {
-    setLocalCommentCount(newCount);
-    if (onArticleUpdate) {
-      onArticleUpdate({ 
-        ...article, 
-        comment_count: newCount,
-        upvotes: localUpvotes,
-        downvotes: localDownvotes
-      });
-    }
+  const handleCommentCountChange = (next) => {
+    const value = typeof next === 'function' ? next(commentCount) : next;
+    const safe = Math.max(0, value);
+    setCommentCount(safe);
+    pushUpdate({ comment_count: safe });
   };
 
   const handleShare = (platform) => {
-    const url = encodeURIComponent(qaShareUrl || article.url || article.link);
-    const title = encodeURIComponent(article.title);
-    
-    const shareUrls = {
+    const url = encodeURIComponent(linkToShare);
+    const title = encodeURIComponent(article.title || '');
+    const targets = {
       twitter: `https://twitter.com/intent/tweet?url=${url}&text=${title}`,
       facebook: `https://www.facebook.com/sharer/sharer.php?u=${url}`,
       linkedin: `https://www.linkedin.com/sharing/share-offsite/?url=${url}`,
-      whatsapp: `https://wa.me/?text=${title}%20${url}`
+      whatsapp: `https://wa.me/?text=${title}%20${url}`,
     };
-
-    window.open(shareUrls[platform], '_blank', 'width=600,height=400');
+    window.open(targets[platform], '_blank', 'noopener,noreferrer,width=600,height=520');
   };
 
-  const handleCopyLink = () => {
-    const urlToCopy = qaShareUrl || article.url || article.link;
-    navigator.clipboard.writeText(urlToCopy);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
+  const handleCopyLink = async () => {
+    try {
+      await navigator.clipboard.writeText(linkToShare);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    } catch {
+      toast.error('Could not copy link');
+    }
   };
 
-  const formatDate = (date) => {
-    const published = new Date(date);
-    return published.toLocaleDateString('en-US', { 
-      month: 'short', 
-      day: 'numeric',
-      year: 'numeric'
-    });
+  const voteBtn = (type) => {
+    const active = userVote === type;
+    const Icon = type === 'up' ? ArrowBigUp : ArrowBigDown;
+    const activeCls =
+      type === 'up'
+        ? 'bg-emerald-500/15 text-emerald-400 border-emerald-500/40'
+        : 'bg-red-500/15 text-red-400 border-red-500/40';
+    return (
+      <button
+        onClick={() => handleVote(type)}
+        disabled={isVoting}
+        aria-pressed={active}
+        aria-label={type === 'up' ? 'Upvote' : 'Downvote'}
+        className={`btn border px-3.5 ${active ? activeCls : 'bg-elevated border-line text-muted hover:text-fg hover:bg-raised'}`}
+      >
+        <Icon size={18} fill={active ? 'currentColor' : 'none'} />
+        <span className="tabular-nums">{type === 'up' ? upvotes : downvotes}</span>
+      </button>
+    );
   };
-
-  const getInitial = (name) => {
-    if (!name) return '?';
-    return name.charAt(0).toUpperCase();
-  };
-
-  const authorName = article.author || article.submitter_name || 'Anonymous';
-  const authorImage = article.author_profile_image || article.submitter_profile_image || null;
-  const displaySource = article.source || article.sourceName || 'User Submission';
-  const articleUrl = article.url || article.link;
 
   return (
-    <>
-      {/* Backdrop */}
-      <div className="fixed inset-0 bg-black/80 z-[9998]" onClick={onClose} />
-      
-      {/* Modal Container - NO onClick here to prevent interference */}
-      <div className="fixed inset-0 z-[9999] flex items-center justify-center p-4">
-        {/* Modal Content - stopPropagation to prevent closing */}
-        <div className="w-full max-w-5xl max-h-[90vh] bg-[#161B22] rounded-2xl border border-[#30363D] shadow-2xl flex overflow-hidden" onClick={(e) => e.stopPropagation()}>
-          
-          {/* LEFT SIDE - Scrollable Content */}
-          <div className="flex-1 overflow-y-auto">
-            {/* Header */}
-            <div className="sticky top-0 bg-[#161B22] z-10 px-6 py-4 border-b border-[#21262D] flex items-center justify-between">
-              <span className="text-[13px] font-semibold text-[#667eea] uppercase tracking-wider">
-                {displaySource}
-              </span>
-              <button onClick={onClose} className="text-[#7D8590] hover:text-[#E1E7EF] transition-colors p-2 hover:bg-[#21262D] rounded-lg">
-                <X size={20} />
-              </button>
-            </div>
+    <Modal open={isOpen} onClose={onClose} hideHeader maxWidth="max-w-5xl" bodyClassName="" labelledBy="article-modal-title">
+      <div className="flex flex-col lg:flex-row min-h-0 max-h-[92vh] sm:max-h-[90vh]">
+        {/* Main column */}
+        <div className="flex-1 min-w-0 overflow-y-auto">
+          <div className="sticky top-0 z-10 flex items-center justify-between gap-3 px-5 sm:px-6 py-3 bg-surface/90 backdrop-blur border-b border-line">
+            <span className="badge bg-brand/15 text-brand-soft truncate">{displaySource}</span>
+            <button onClick={onClose} className="icon-btn -mr-2" aria-label="Close">
+              <X size={20} />
+            </button>
+          </div>
 
-            {/* Image */}
-            {(article.image_url || article.image) ? (
-              <div className="w-full h-[300px] bg-[#21262D]">
-                <img 
-                  src={article.image_url || article.image} 
-                  alt={article.title} 
-                  className="w-full h-full object-cover"
-                  onError={(e) => { e.target.parentElement.style.display = 'none'; }} 
-                />
-              </div>
-            ) : (
-              <div className="w-full h-[300px] bg-gradient-to-br from-[#667eea]/20 to-[#764ba2]/20 flex items-center justify-center">
-                <div className="text-center">
-                  <div className="w-20 h-20 mx-auto mb-4 rounded-full bg-[#667eea]/30 flex items-center justify-center">
-                    <svg className="w-10 h-10 text-[#667eea]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
-                    </svg>
-                  </div>
-                  <div className="text-[#7D8590] text-sm font-medium">No preview available</div>
-                </div>
+          {image ? (
+            <div className="w-full aspect-[2/1] max-h-[320px] bg-elevated">
+              <img
+                src={image}
+                alt=""
+                referrerPolicy="no-referrer"
+                className="w-full h-full object-cover"
+                onError={() => setImgFailed(true)}
+              />
+            </div>
+          ) : null}
+
+          <div className="p-5 sm:p-6">
+            <h2 id="article-modal-title" className="text-xl sm:text-2xl font-bold text-fg leading-tight mb-3">
+              {article.title}
+            </h2>
+
+            {date && (
+              <div className="flex items-center gap-2 text-muted text-sm mb-5">
+                <Calendar size={15} />
+                <span>{formatDate(date)}</span>
+                {article.readingTime ? <span className="text-subtle">· {article.readingTime} min read</span> : null}
               </div>
             )}
 
-            {/* Content */}
-            <div className="p-6">
-              <h2 className="text-2xl font-bold text-[#E1E7EF] leading-tight mb-4">{article.title}</h2>
+            {(article.description || article.summary) && (
+              <p className="text-[15px] text-muted leading-relaxed mb-5 whitespace-pre-line">
+                {article.description || article.summary}
+              </p>
+            )}
 
-              <div className="flex items-center gap-2 text-[#7D8590] text-sm mb-6">
-                <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect>
-                  <line x1="16" y1="2" x2="16" y2="6"></line>
-                  <line x1="8" y1="2" x2="8" y2="6"></line>
-                  <line x1="3" y1="10" x2="21" y2="10"></line>
-                </svg>
-                <span>{formatDate(article.published_at || article.publishedDate)}</span>
-              </div>
-
-              {/* Summary with Continue Reading link - NO TOOLTIP */}
-              <div className="mb-6">
-                <h3 className="text-[#E1E7EF] font-semibold mb-2">Summary</h3>
-                <p className="text-[#7D8590] text-sm leading-relaxed mb-2">
-                  {article.description || article.summary}
-                </p>
-                {articleUrl && (
-                  <a 
-                    href={articleUrl}
-                    target="_blank" 
-                    rel="noopener noreferrer"
-                    className="text-[#667eea] hover:text-[#5568d3] hover:underline text-sm inline-flex items-center gap-1 font-medium"
-                  >
-                    Continue reading on {displaySource} <ExternalLink size={14} />
-                  </a>
-                )}
-              </div>
-
-              {/* Vote Buttons - NO TOOLTIPS */}
-              <div className="flex items-center gap-4 mb-6 pb-6 border-b border-[#21262D]">
-                <button
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    handleVote('up');
-                  }}
-                  disabled={isVoting}
-                  className={`flex items-center gap-2 px-4 py-2 rounded-lg transition-all ${
-                    userVote === 'up'
-                      ? 'bg-green-500/20 text-green-400 border border-green-500/50'
-                      : 'bg-[#1C2128] text-[#7D8590] hover:bg-[#21262D] hover:text-[#E1E7EF]'
-                  } ${isVoting ? 'opacity-50 cursor-not-allowed' : ''}`}
-                >
-                  <ChevronUp size={18} />
-                  <span className="font-medium">{localUpvotes}</span>
-                </button>
-
-                <button
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    handleVote('down');
-                  }}
-                  disabled={isVoting}
-                  className={`flex items-center gap-2 px-4 py-2 rounded-lg transition-all ${
-                    userVote === 'down'
-                      ? 'bg-red-500/20 text-red-400 border border-red-500/50'
-                      : 'bg-[#1C2128] text-[#7D8590] hover:bg-[#21262D] hover:text-[#E1E7EF]'
-                  } ${isVoting ? 'opacity-50 cursor-not-allowed' : ''}`}
-                >
-                  <ChevronDown size={18} />
-                  <span className="font-medium">{localDownvotes}</span>
-                </button>
-
-                <div className="flex items-center gap-2 px-4 py-2 bg-[#1C2128] rounded-lg">
-                  <MessageSquare size={16} className="text-[#7D8590]" />
-                  <span className="text-[#7D8590] text-sm font-medium">{localCommentCount}</span>
-                </div>
-              </div>
-
-              {/* Read Full Article Button - NO TOOLTIP */}
-              {articleUrl && (
-                <div className="mb-6">
-                  <a 
-                    href={articleUrl}
-                    target="_blank" 
-                    rel="noopener noreferrer"
-                    className="block"
-                  >
-                    <button className="w-full flex items-center justify-center gap-2 px-6 py-3 bg-gradient-to-r from-[#667eea] to-[#764ba2] text-white font-semibold rounded-xl hover:shadow-lg hover:shadow-[#667eea]/30 transition-all">
-                      Read Full Article <ExternalLink size={18} />
-                    </button>
-                  </a>
-                </div>
-              )}
-
-              <CommentSection 
-                articleId={article.id} 
-                currentUser={currentUser} 
-                commentCount={localCommentCount}
-                onCommentCountChange={handleCommentCountChange} 
-              />
-            </div>
-          </div>
-
-          {/* RIGHT SIDEBAR */}
-          <div className="w-[280px] bg-[#0E1217] border-l border-[#21262D] p-6 flex flex-col gap-6 overflow-y-auto">
-            {/* Author */}
-            <div className="text-center">
-              {authorImage ? (
-                <img
-                  src={authorImage}
-                  alt={authorName}
-                  className="w-16 h-16 rounded-full mx-auto mb-3 object-cover"
-                  onError={(e) => {
-                    e.target.style.display = 'none';
-                    const parent = e.target.parentElement;
-                    const fallback = document.createElement('div');
-                    fallback.className = 'w-16 h-16 rounded-full bg-gradient-to-br from-[#667eea] to-[#764ba2] flex items-center justify-center mx-auto mb-3';
-                    fallback.innerHTML = `<span class="text-white text-2xl font-semibold">${getInitial(authorName)}</span>`;
-                    parent.appendChild(fallback);
-                  }}
-                />
-              ) : (
-                <div className="w-16 h-16 rounded-full bg-gradient-to-br from-[#667eea] to-[#764ba2] flex items-center justify-center mx-auto mb-3">
-                  <span className="text-white text-2xl font-semibold">
-                    {getInitial(authorName)}
-                  </span>
-                </div>
-              )}
-
-              <ProfileHoverCard 
-                userId={article.author_id || article.submitter_id} 
-                username={authorName}
-              >
-                <h3 className="text-[#E1E7EF] font-semibold text-sm mb-1 inline-block">
-                  {authorName}
-                </h3>
-              </ProfileHoverCard>
-              
-              <p className="text-[#7D8590] text-xs">Publisher</p>
-            </div>
-
-            {/* Source */}
-            <div className="text-center pb-6 border-b border-[#30363D]">
-              <p className="text-[#7D8590] text-xs uppercase tracking-wider mb-2">Source</p>
-              <span className="inline-block px-3 py-1.5 bg-[#1C2128] text-[#667eea] text-xs font-medium rounded-full uppercase tracking-wider">
-                {displaySource}
+            <div className="flex flex-wrap items-center gap-2 pb-5 mb-1 border-b border-line">
+              {voteBtn('up')}
+              {voteBtn('down')}
+              <span className="btn bg-elevated border border-line text-muted pointer-events-none px-3.5">
+                <MessageSquare size={16} />
+                <span className="tabular-nums">{commentCount}</span>
               </span>
+              {articleUrl && (
+                <a href={articleUrl} target="_blank" rel="noopener noreferrer" className="btn-primary ml-auto w-full sm:w-auto">
+                  Read full article <ArrowUpRight size={16} />
+                </a>
+              )}
             </div>
 
-            {/* Share Buttons - NO TOOLTIPS */}
-            <div>
-              <h4 className="text-[#7D8590] text-xs uppercase tracking-wider font-semibold mb-4">Share this article</h4>
-              
-              <div className="flex flex-col gap-2">
-                <button 
-                  onClick={handleCopyLink}
-                  className="flex items-center gap-3 p-3 bg-[#1C2128] hover:bg-[#21262D] rounded-lg transition-colors text-left"
-                >
-                  <div className="w-8 h-8 rounded-full bg-[#667eea]/10 flex items-center justify-center text-[#667eea]">
-                    {copied ? <Check size={16} /> : <Copy size={16} />}
-                  </div>
-                  <span className="text-[#E1E7EF] text-xs font-medium">{copied ? 'Copied!' : 'Copy Link'}</span>
-                </button>
-
-                <button 
-                  onClick={() => handleShare('whatsapp')}
-                  className="flex items-center gap-3 p-3 bg-[#1C2128] hover:bg-[#21262D] rounded-lg transition-colors text-left"
-                >
-                  <div className="w-8 h-8 rounded-full bg-[#25D366]/10 flex items-center justify-center text-[#25D366]">
-                    <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor">
-                      <path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413Z"/>
-                    </svg>
-                  </div>
-                  <span className="text-[#E1E7EF] text-xs font-medium">WhatsApp</span>
-                </button>
-
-                <button 
-                  onClick={() => handleShare('facebook')}
-                  className="flex items-center gap-3 p-3 bg-[#1C2128] hover:bg-[#21262D] rounded-lg transition-colors text-left"
-                >
-                  <div className="w-8 h-8 rounded-full bg-[#1877F2]/10 flex items-center justify-center text-[#1877F2]">
-                    <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor">
-                      <path d="M24 12.073c0-6.627-5.373-12-12-12s-12 5.373-12 12c0 5.99 4.388 10.954 10.125 11.854v-8.385H7.078v-3.47h3.047V9.43c0-3.007 1.792-4.669 4.533-4.669 1.312 0 2.686.235 2.686.235v2.953H15.83c-1.491 0-1.956.925-1.956 1.874v2.25h3.328l-.532 3.47h-2.796v8.385C19.612 23.027 24 18.062 24 12.073z"/>
-                    </svg>
-                  </div>
-                  <span className="text-[#E1E7EF] text-xs font-medium">Facebook</span>
-                </button>
-
-                <button 
-                  onClick={() => handleShare('twitter')}
-                  className="flex items-center gap-3 p-3 bg-[#1C2128] hover:bg-[#21262D] rounded-lg transition-colors text-left"
-                >
-                  <div className="w-8 h-8 rounded-full bg-[#1DA1F2]/10 flex items-center justify-center text-[#1DA1F2]">
-                    <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor">
-                      <path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/>
-                    </svg>
-                  </div>
-                  <span className="text-[#E1E7EF] text-xs font-medium">X</span>
-                </button>
-
-                <button 
-                  onClick={() => handleShare('linkedin')}
-                  className="flex items-center gap-3 p-3 bg-[#1C2128] hover:bg-[#21262D] rounded-lg transition-colors text-left"
-                >
-                  <div className="w-8 h-8 rounded-full bg-[#0A66C2]/10 flex items-center justify-center text-[#0A66C2]">
-                    <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor">
-                      <path d="M20.447 20.452h-3.554v-5.569c0-1.328-.027-3.037-1.852-3.037-1.853 0-2.136 1.445-2.136 2.939v5.667H9.351V9h3.414v1.561h.046c.477-.9 1.637-1.85 3.37-1.85 3.601 0 4.267 2.37 4.267 5.455v6.286zM5.337 7.433c-1.144 0-2.063-.926-2.063-2.065 0-1.138.92-2.063 2.063-2.063 1.14 0 2.064.925 2.064 2.063 0 1.139-.925 2.065-2.064 2.065zm1.782 13.019H3.555V9h3.564v11.452zM22.225 0H1.771C.792 0 0 .774 0 1.729v20.542C0 23.227.792 24 1.771 24h20.451C23.2 24 24 23.227 24 22.271V1.729C24 .774 23.2 0 22.222 0h.003z"/>
-                    </svg>
-                  </div>
-                  <span className="text-[#E1E7EF] text-xs font-medium">LinkedIn</span>
-                </button>
+            {/* On small screens, the sidebar content flows here */}
+            <div className="lg:hidden py-5 border-b border-line">
+              <ShareRow onShare={handleShare} onCopy={handleCopyLink} copied={copied} />
+              <div className="mt-3">
+                <BookmarkButton articleId={article.id} variant="full" />
               </div>
             </div>
 
-            {/* Bookmark */}
-            <div>
-              <h4 className="text-[#7D8590] text-xs uppercase tracking-wider font-semibold mb-4">
-                Quick Actions
-              </h4>
-              <BookmarkButton articleId={article.id} />
-            </div>
+            <CommentSection
+              articleId={article.id}
+              currentUser={currentUser}
+              commentCount={commentCount}
+              onCommentCountChange={handleCommentCountChange}
+            />
           </div>
         </div>
+
+        {/* Sidebar (desktop) */}
+        <aside className="hidden lg:flex w-[280px] flex-shrink-0 flex-col gap-6 border-l border-line bg-canvas/60 p-6 overflow-y-auto">
+          <div className="flex flex-col items-center text-center">
+            <Avatar src={authorImage} name={authorName} size="lg" className="mb-3" />
+            <ProfileHoverCard userId={authorId} username={authorName}>
+              <span className="text-sm font-semibold text-fg">{authorName}</span>
+            </ProfileHoverCard>
+            <p className="text-xs text-muted mt-0.5">Author</p>
+          </div>
+
+          <div className="text-center pb-6 border-b border-line">
+            <p className="text-[11px] font-semibold uppercase tracking-wider text-subtle mb-2">Source</p>
+            <span className="badge bg-elevated text-brand-soft border border-line">{displaySource}</span>
+          </div>
+
+          <div>
+            <p className="text-[11px] font-semibold uppercase tracking-wider text-subtle mb-3">Share</p>
+            <ShareRow onShare={handleShare} onCopy={handleCopyLink} copied={copied} vertical />
+          </div>
+
+          <div>
+            <p className="text-[11px] font-semibold uppercase tracking-wider text-subtle mb-3">Save for later</p>
+            <BookmarkButton articleId={article.id} variant="full" />
+          </div>
+        </aside>
       </div>
-    </>
+    </Modal>
+  );
+}
+
+function ShareRow({ onShare, onCopy, copied, vertical = false }) {
+  return (
+    <div className={vertical ? 'flex flex-col gap-1.5' : 'flex flex-wrap gap-2'}>
+      <button
+        onClick={onCopy}
+        className={`flex items-center gap-3 rounded-xl border border-line bg-elevated hover:bg-raised transition-colors ${
+          vertical ? 'p-2.5' : 'px-3 py-2'
+        }`}
+      >
+        <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-brand/15 text-brand-soft">
+          {copied ? <Check size={15} /> : <Link2 size={15} />}
+        </span>
+        <span className="text-xs font-medium text-fg">{copied ? 'Copied!' : 'Copy link'}</span>
+      </button>
+      {SHARE_TARGETS.map((t) => (
+        <button
+          key={t.id}
+          onClick={() => onShare(t.id)}
+          aria-label={`Share on ${t.label}`}
+          className={`flex items-center gap-3 rounded-xl border border-line bg-elevated hover:bg-raised transition-colors ${
+            vertical ? 'p-2.5' : 'p-2'
+          }`}
+        >
+          <span className={`flex h-7 w-7 items-center justify-center rounded-lg bg-white/5 ${t.color}`}>
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+              <path d={t.path} />
+            </svg>
+          </span>
+          {vertical && <span className="text-xs font-medium text-fg">{t.label}</span>}
+        </button>
+      ))}
+    </div>
   );
 }

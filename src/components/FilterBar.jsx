@@ -2,26 +2,29 @@ import { CATEGORIES } from '../utils/constants';
 
 export default function FilterBar({ selectedCategory, onCategoryChange }) {
   return (
-    <div className="overflow-x-auto">
-      <div className="flex items-center gap-3 pb-2">
-        {CATEGORIES.map((category) => (
-          <button
-            key={category.id}
-            onClick={() => onCategoryChange(category.id)}
-            className={`
-              px-4 py-2.5 rounded-xl text-sm font-semibold whitespace-nowrap
-              transition-all duration-200 flex items-center gap-2
-              ${selectedCategory === category.id
-                ? 'bg-gradient-to-br from-[#667eea] to-[#764ba2] text-white shadow-lg shadow-[#667eea]/30'
-                : 'bg-[#1C2128] text-[#E1E7EF] hover:bg-[#21262D] border border-[#30363D]'
-              }
-            `}
-          >
-            <span>{category.icon}</span>
-            <span>{category.name}</span>
-          </button>
-        ))}
+    <div className="relative -mx-4 sm:mx-0">
+      <div
+        role="tablist"
+        aria-label="Categories"
+        className="flex items-center gap-2 overflow-x-auto scrollbar-none px-4 sm:px-0 pb-1"
+      >
+        {CATEGORIES.map((category) => {
+          const active = selectedCategory === category.id;
+          return (
+            <button
+              key={category.id}
+              role="tab"
+              aria-selected={active}
+              onClick={() => onCategoryChange(category.id)}
+              className={active ? 'chip-active' : 'chip-idle'}
+            >
+              <span aria-hidden="true">{category.icon}</span>
+              {category.name}
+            </button>
+          );
+        })}
       </div>
+      <div className="pointer-events-none absolute right-0 top-0 bottom-1 w-8 bg-gradient-to-l from-canvas to-transparent sm:hidden" />
     </div>
   );
 }

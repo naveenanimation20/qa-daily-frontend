@@ -1,5 +1,9 @@
-// API Base URL
-const API_BASE_URL = 'https://qa-daily-backend-production-95b9.up.railway.app';
+// API Base URL (override with VITE_API_URL, without a trailing /api)
+export const API_BASE_URL = (
+  import.meta.env.VITE_API_URL || 'https://qa-daily-backend-production-95b9.up.railway.app'
+).replace(/\/api\/?$/, '').replace(/\/$/, '');
+
+export const AUTH_EXPIRED_EVENT = 'qa:auth-expired';
 
 class ApiService {
   // ==========================================
@@ -24,11 +28,25 @@ class ApiService {
     });
 
     if (!response.ok) {
+      // A rejected token means the session is over: let the app log out cleanly.
+      if (response.status === 401 && token) {
+        window.dispatchEvent(new CustomEvent(AUTH_EXPIRED_EVENT));
+      }
       const error = await response.json().catch(() => ({ error: 'Request failed' }));
-      throw new Error(error.error || `HTTP error! status: ${response.status}`);
+      const err = new Error(error.error || error.message || `HTTP error! status: ${response.status}`);
+      err.status = response.status;
+      throw err;
     }
 
-    return response.json();
+    if (response.status === 204) return {};
+    return response.json().catch(() => ({}));
+  }
+
+  // Public endpoints: include the token when we have one so the server can
+  // personalise (e.g. return the user's own vote), but never fail on 401.
+  authHeaders() {
+    const token = this.getAuthToken();
+    return token ? { Authorization: `Bearer ${token}` } : {};
   }
 
   // ==========================================
@@ -184,7 +202,7 @@ class ApiService {
       const params = new URLSearchParams();
       
       if (filters.page) params.append('page', filters.page);
-      if (filters.limit) params.append('limit', filters.limit || 30);
+      params.append('limit', filters.limit || 30);
       if (filters.search) params.append('search', filters.search);
       
       if (filters.category && filters.category !== 'all') {
@@ -199,7 +217,7 @@ class ApiService {
       }
       
       const url = `${API_BASE_URL}/api/articles/latest?${params.toString()}`;
-      const response = await fetch(url);
+      const response = await fetch(url, { headers: this.authHeaders(), signal: filters.signal });
       
       if (!response.ok) {
         throw new Error(`HTTP error! status: ${response.status}`);
@@ -217,7 +235,7 @@ class ApiService {
         }
       };
     } catch (error) {
-      console.error('Error fetching articles:', error);
+      if (error.name !== 'AbortError') console.error('Error fetching articles:', error);
       throw error;
     }
   }
@@ -315,7 +333,8 @@ class ApiService {
     try {
       const params = new URLSearchParams({ sort });
       const response = await fetch(
-        `${API_BASE_URL}/api/votes-comments/articles/${articleId}/comments?${params}`
+        `${API_BASE_URL}/api/votes-comments/articles/${articleId}/comments?${params}`,
+        { headers: this.authHeaders() }
       );
       
       if (!response.ok) {
