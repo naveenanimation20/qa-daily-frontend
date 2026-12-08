@@ -28,6 +28,26 @@ import { CATEGORIES } from './utils/constants';
 const PAGE_SIZE = 30;
 const DEDUPE = { byUrl: true, byNormalizedUrl: true, byTitle: false };
 
+const GRID = 'grid grid-cols-[repeat(auto-fill,minmax(min(100%,300px),1fr))] gap-5 sm:gap-6';
+
+const todayLabel = new Date().toLocaleDateString('en-US', {
+  weekday: 'long',
+  month: 'long',
+  day: 'numeric',
+  year: 'numeric',
+});
+
+// The top of the feed reads like a front page: one lead story with a picture,
+// four headlines beside it, then the rest as a grid.
+function buildFrontPage(articles) {
+  if (articles.length < 8) return null;
+  const pool = articles.slice(0, 8);
+  const lead = pool.find((a) => a.image || a.image_url) || pool[0];
+  const side = pool.filter((a) => a !== lead).slice(0, 4);
+  const used = new Set([lead, ...side]);
+  return { lead, side, rest: articles.filter((a) => !used.has(a)) };
+}
+
 const isDesktop = () => typeof window !== 'undefined' && window.matchMedia('(min-width: 1024px)').matches;
 
 function readStoredUser() {
@@ -308,6 +328,7 @@ function App() {
     const categoryName = CATEGORIES.find((c) => c.id === selectedCategory)?.name;
     const showSkeletons = loading && articles.length === 0;
     const showReloadingOverlay = loading && articles.length > 0;
+    const front = !searchQuery ? buildFrontPage(articles) : null;
 
     content = (
       <div className="flex min-h-screen">
@@ -332,47 +353,59 @@ function App() {
             sourcePanelOpen={showSourcePanel}
           />
 
-          <main className="max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8 py-5 sm:py-6">
-            <FilterBar selectedCategory={selectedCategory} onCategoryChange={handleCategoryChange} />
-
-            <div className="flex items-center justify-between gap-3 mt-5 mb-4 min-h-[24px]">
-              <p className="text-sm text-muted" aria-live="polite">
-                {loading ? (
-                  'Loading…'
-                ) : searchQuery ? (
-                  <>
-                    Results for <span className="text-fg font-medium">“{searchQuery}”</span>
-                    {total != null && <> · {total.toLocaleString()} found</>}
-                  </>
-                ) : (
-                  <>
-                    <span className="text-fg font-medium">{selectedCategory === 'all' ? 'Latest' : categoryName}</span>
-                    {total != null && <> · {total.toLocaleString()} articles</>}
-                  </>
+          <main className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-10 pt-6 sm:pt-8 pb-10">
+            <div className="flex items-end justify-between gap-4 mb-4">
+              <div className="min-w-0">
+                <p className="dateline">{todayLabel}</p>
+                <h1 className="headline mt-1 text-3xl sm:text-4xl font-semibold leading-tight truncate">
+                  {searchQuery ? (
+                    <>
+                      Results for <span className="italic">“{searchQuery}”</span>
+                    </>
+                  ) : selectedCategory === 'all' ? (
+                    'Today in QA'
+                  ) : (
+                    categoryName
+                  )}
+                </h1>
+              </div>
+              <div className="flex items-center gap-4 pb-1.5 flex-shrink-0" aria-live="polite">
+                <p className="hidden sm:block text-sm text-muted tabular-nums">
+                  {loading ? (
+                    'Loading…'
+                  ) : total != null ? (
+                    <>
+                      {total.toLocaleString()} {searchQuery ? 'found' : 'stories'}
+                      {selectedSourceIds.length > 0 && (
+                        <>
+                          {' '}
+                          · {selectedSourceIds.length} source{selectedSourceIds.length === 1 ? '' : 's'}
+                        </>
+                      )}
+                    </>
+                  ) : null}
+                </p>
+                {(selectedSourceIds.length > 0 || selectedCategory !== 'all' || searchQuery) && !loading && (
+                  <button
+                    onClick={() => {
+                      setSelectedCategory('all');
+                      setSearchQuery('');
+                      if (selectedSourceIds.length) {
+                        setSelectedSourceIds([]);
+                        api.updateSourcePreferences({ selectedSources: [], sourceFilterMode: 'custom' }).catch(() => {});
+                      }
+                    }}
+                    className="text-sm font-medium text-brand-soft hover:underline underline-offset-4 whitespace-nowrap"
+                  >
+                    Reset filters
+                  </button>
                 )}
-                {selectedSourceIds.length > 0 && !loading && (
-                  <span className="ml-1">
-                    from {selectedSourceIds.length} source{selectedSourceIds.length === 1 ? '' : 's'}
-                  </span>
-                )}
-              </p>
-              {(selectedSourceIds.length > 0 || selectedCategory !== 'all' || searchQuery) && !loading && (
-                <button
-                  onClick={() => {
-                    setSelectedCategory('all');
-                    setSearchQuery('');
-                    if (selectedSourceIds.length) {
-                      setSelectedSourceIds([]);
-                      api.updateSourcePreferences({ selectedSources: [], sourceFilterMode: 'custom' }).catch(() => {});
-                    }
-                  }}
-                  className="text-xs font-medium text-brand-soft hover:underline whitespace-nowrap"
-                >
-                  Reset filters
-                </button>
-              )}
+              </div>
             </div>
 
+            <FilterBar selectedCategory={selectedCategory} onCategoryChange={handleCategoryChange} />
+
+            <div className="mt-8">
             {error && articles.length === 0 && !loading ? (
               <EmptyState
                 icon="alert"
@@ -385,7 +418,7 @@ function App() {
                 }
               />
             ) : showSkeletons ? (
-              <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,300px),1fr))] gap-4 sm:gap-5">
+              <div className={GRID}>
                 {Array.from({ length: 8 }).map((_, i) => (
                   <ArticleCardSkeleton key={i} />
                 ))}
@@ -402,19 +435,47 @@ function App() {
               />
             ) : (
               <>
-                <div
-                  className={`grid grid-cols-[repeat(auto-fill,minmax(min(100%,300px),1fr))] gap-4 sm:gap-5 transition-opacity ${
-                    showReloadingOverlay ? 'opacity-50 pointer-events-none' : ''
-                  }`}
-                >
-                  {articles.map((article) => (
-                    <ArticleCard
-                      key={article.id}
-                      article={article}
-                      currentUser={user}
-                      onArticleUpdate={handleArticleUpdate}
-                    />
-                  ))}
+                <div className={`transition-opacity ${showReloadingOverlay ? 'opacity-50 pointer-events-none' : ''}`}>
+                  {front && (
+                    <>
+                      <section className="grid lg:grid-cols-12 gap-8 lg:gap-10" aria-label="Top stories">
+                        <div className="lg:col-span-7 xl:col-span-8">
+                          <ArticleCard
+                            variant="lead"
+                            article={front.lead}
+                            currentUser={user}
+                            onArticleUpdate={handleArticleUpdate}
+                          />
+                        </div>
+                        <aside className="lg:col-span-5 xl:col-span-4 lg:border-l lg:border-line lg:pl-10">
+                          <p className="dateline pb-1 border-b border-fg/80 text-fg">Also today</p>
+                          <div className="divide-y divide-line">
+                            {front.side.map((article) => (
+                              <ArticleCard
+                                key={article.id}
+                                variant="compact"
+                                article={article}
+                                currentUser={user}
+                                onArticleUpdate={handleArticleUpdate}
+                              />
+                            ))}
+                          </div>
+                        </aside>
+                      </section>
+                      <h2 className="section-title mt-14 mb-6">More stories</h2>
+                    </>
+                  )}
+
+                  <div className={GRID}>
+                    {(front ? front.rest : articles).map((article) => (
+                      <ArticleCard
+                        key={article.id}
+                        article={article}
+                        currentUser={user}
+                        onArticleUpdate={handleArticleUpdate}
+                      />
+                    ))}
+                  </div>
                 </div>
 
                 <div ref={sentinelRef} aria-hidden="true" className="h-px" />
@@ -435,10 +496,11 @@ function App() {
                 )}
 
                 {!hasMore && !loadingMore && !error && (
-                  <p className="text-center text-sm text-subtle py-10">You’re all caught up</p>
+                  <p className="text-center dateline py-12">— You’re all caught up —</p>
                 )}
               </>
             )}
+            </div>
           </main>
 
           <SubmitArticle

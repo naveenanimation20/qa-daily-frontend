@@ -9,7 +9,7 @@ export default function EmptyState({ icon = 'inbox', title, description, action 
       <div className="h-14 w-14 rounded-2xl bg-brand-tint text-brand flex items-center justify-center mb-5">
         <Icon size={26} strokeWidth={1.75} />
       </div>
-      <h2 className="text-lg font-semibold text-fg mb-1.5">{title}</h2>
+      <h2 className="headline text-2xl font-semibold mb-2">{title}</h2>
       {description && <p className="text-sm text-muted max-w-sm">{description}</p>}
       {action && <div className="mt-6">{action}</div>}
     </div>

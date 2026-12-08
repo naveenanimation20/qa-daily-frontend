@@ -199,7 +199,7 @@ export default function ArticleModal({ article, currentUser, isOpen, onClose, on
           ) : null}
 
           <div className="p-5 sm:p-6">
-            <h2 id="article-modal-title" className="text-xl sm:text-2xl font-bold text-fg leading-tight mb-3">
+            <h2 id="article-modal-title" className="headline text-2xl sm:text-[30px] font-semibold leading-[1.15] mb-3">
               {article.title}
             </h2>
 

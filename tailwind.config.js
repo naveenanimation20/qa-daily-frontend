@@ -31,6 +31,7 @@ export default {
       },
       fontFamily: {
         sans: ['Inter', '-apple-system', 'BlinkMacSystemFont', 'Segoe UI', 'Roboto', 'sans-serif'],
+        display: ['Newsreader', 'Georgia', 'Cambria', 'Times New Roman', 'serif'],
       },
       boxShadow: {
         card: 'var(--shadow-card)',

@@ -6,13 +6,16 @@ export default function AuthLayout({ subtitle, children, footer }) {
       <ThemeToggle className="absolute top-4 right-4" />
       <div className="w-full max-w-md">
         <div className="text-center mb-8">
-          <div className="mx-auto mb-4 h-11 w-11 rounded-xl bg-brand flex items-center justify-center">
-            <span className="text-white font-extrabold text-lg tracking-tight">QD</span>
-          </div>
-          <h1 className="text-2xl font-bold tracking-tight text-fg">
-            QA Daily
+          <p className="dateline">The daily paper for testers</p>
+          <h1 className="mt-2 font-display text-5xl font-semibold tracking-tight text-fg">
+            QA <span className="italic font-medium text-brand">Daily</span>
           </h1>
-          {subtitle && <p className="text-muted mt-2">{subtitle}</p>}
+          <div className="mx-auto mt-4 flex max-w-[220px] items-center gap-3">
+            <span className="h-px flex-1 bg-line-strong" />
+            <span className="h-1.5 w-1.5 rotate-45 bg-brand" />
+            <span className="h-px flex-1 bg-line-strong" />
+          </div>
+          {subtitle && <p className="text-muted mt-4">{subtitle}</p>}
         </div>
 
         <div className="card p-6 sm:p-8">{children}</div>
