@@ -6,6 +6,7 @@ export const CATEGORIES = [
   { id: 'performance', name: 'Performance', icon: '🚀' },
   { id: 'security', name: 'Security', icon: '🔒' },
   { id: 'api-testing', name: 'API Testing', icon: '🔌' },
+  { id: 'ai-testing', name: 'AI Testing', icon: '✨' },
   { id: 'mobile', name: 'Mobile', icon: '📱' }
 ];
 

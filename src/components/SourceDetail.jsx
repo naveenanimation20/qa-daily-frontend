@@ -1,9 +1,17 @@
-import React, { useState, useEffect } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import { Check, UserPlus, Ban, Flame, Newspaper, ArrowBigUp, MessageSquare, ArrowUpRight, ExternalLink } from 'lucide-react';
 import api from '../services/api';
-import Loading from './Loading';
 import ArticleCard from './ArticleCard';
-import Tooltip from './Tooltip';
-import { Check, X, UserPlus, UserMinus } from 'lucide-react';
+import ArticleCardSkeleton from './ArticleCardSkeleton';
+import PageHeader from './ui/PageHeader';
+import SourceLogo from './ui/SourceLogo';
+import EmptyState from './ui/EmptyState';
+import Spinner from './ui/Spinner';
+import toast from '../utils/toast';
+import { compactNumber, formatDate, getArticleDate, getArticleUrl } from '../utils/format';
+
+const score = (a) => (a.upvotes || 0) - (a.downvotes || 0);
+const dateValue = (a) => new Date(getArticleDate(a) || 0).getTime() || 0;
 
 export default function SourceDetail({ sourceName, onBack, currentUser, onArticleUpdate }) {
   const [source, setSource] = useState(null);
@@ -11,430 +19,296 @@ export default function SourceDetail({ sourceName, onBack, currentUser, onArticl
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [activeTab, setActiveTab] = useState('recent');
-  
-  // 🆕 Follow/Block state
   const [isFollowing, setIsFollowing] = useState(false);
   const [isBlocked, setIsBlocked] = useState(false);
-  const [actionLoading, setActionLoading] = useState(false);
+  const [actionLoading, setActionLoading] = useState(null); // 'follow' | 'block' | null
 
   useEffect(() => {
-    fetchSourceDetails();
-  }, [sourceName]);
-
-  const fetchSourceDetails = async () => {
-    try {
+    let cancelled = false;
+    (async () => {
       setLoading(true);
-      
-      // Fetch all sources to find this one
-      const sourcesData = await api.getSources();
-      const currentSource = sourcesData.all.find(s => s.name === sourceName);
-      
-      if (!currentSource) {
-        throw new Error('Source not found');
-      }
-      
-      setSource(currentSource);
-      
-      // 🆕 Fetch follow/block status
-      if (currentUser && currentSource.id) {
-        try {
-          const status = await api.getSourceStatus(currentSource.id);
-          setIsFollowing(status.isFollowing || false);
-          setIsBlocked(status.isBlocked || false);
-        } catch (err) {
-          console.error('Error fetching source status:', err);
-        }
-      }
-      
-      // Fetch articles from this source
-      const articlesData = await api.getLatestArticles({
-        source: sourceName,
-        limit: 50
-      });
-      
-      setArticles(articlesData.articles || []);
       setError(null);
-    } catch (err) {
-      setError('Failed to load source details');
-      console.error('Error fetching source details:', err);
-    } finally {
-      setLoading(false);
-    }
-  };
+      try {
+        const sourcesData = await api.getSources();
+        const list = sourcesData?.all || sourcesData?.sources || [];
+        const current = list.find((s) => s.name === sourceName);
+        if (!current) throw new Error('Source not found');
+        if (cancelled) return;
+        setSource(current);
 
-  // 🆕 Handle Follow button
+        const [status, articlesData] = await Promise.all([
+          currentUser && current.id ? api.getSourceStatus(current.id).catch(() => null) : null,
+          api.getLatestArticles({ source: sourceName, limit: 50 }),
+        ]);
+        if (cancelled) return;
+        if (status) {
+          setIsFollowing(!!status.isFollowing);
+          setIsBlocked(!!status.isBlocked);
+        }
+        setArticles(articlesData.articles || []);
+      } catch (err) {
+        if (!cancelled) setError(err.message === 'Source not found' ? 'Source not found' : 'Failed to load source details');
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [sourceName, currentUser]);
+
   const handleFollowToggle = async () => {
-    if (!currentUser) {
-      alert('Please log in to follow sources');
-      return;
-    }
-
-    if (!source?.id) return;
-
-    setActionLoading(true);
-    const previousState = isFollowing;
-
+    if (!source?.id || actionLoading) return;
+    setActionLoading('follow');
     try {
       if (isFollowing) {
         await api.unfollowSource(source.id);
         setIsFollowing(false);
+        toast.info(`Unfollowed ${source.name}`);
       } else {
         await api.followSource(source.id);
         setIsFollowing(true);
-        
-        // If following, automatically unblock
         if (isBlocked) {
           await api.unblockSource(source.id);
           setIsBlocked(false);
         }
+        toast.success(`Following ${source.name}`);
       }
-    } catch (error) {
-      console.error('Error toggling follow:', error);
-      setIsFollowing(previousState);
-      alert('Failed to update. Please try again.');
+    } catch {
+      toast.error('Failed to update. Please try again.');
     } finally {
-      setActionLoading(false);
+      setActionLoading(null);
     }
   };
 
-  // 🆕 Handle Block button
   const handleBlockToggle = async () => {
-    if (!currentUser) {
-      alert('Please log in to block sources');
-      return;
-    }
-
-    if (!source?.id) return;
-
-    // Confirm blocking action
-    if (!isBlocked) {
-      const confirmed = confirm(
-        `Are you sure you want to block ${source.name}? You won't see articles from this source.`
-      );
-      if (!confirmed) return;
-    }
-
-    setActionLoading(true);
-    const previousBlockedState = isBlocked;
-    const previousFollowingState = isFollowing;
-
+    if (!source?.id || actionLoading) return;
+    if (!isBlocked && !window.confirm(`Block ${source.name}? You won't see articles from this source.`)) return;
+    setActionLoading('block');
     try {
       if (isBlocked) {
         await api.unblockSource(source.id);
         setIsBlocked(false);
+        toast.info(`Unblocked ${source.name}`);
       } else {
         await api.blockSource(source.id);
         setIsBlocked(true);
-        
-        // If blocking, automatically unfollow
         if (isFollowing) {
           await api.unfollowSource(source.id);
           setIsFollowing(false);
         }
+        toast.info(`Blocked ${source.name}`);
       }
-    } catch (error) {
-      console.error('Error toggling block:', error);
-      setIsBlocked(previousBlockedState);
-      setIsFollowing(previousFollowingState);
-      alert('Failed to update. Please try again.');
+    } catch {
+      toast.error('Failed to update. Please try again.');
     } finally {
-      setActionLoading(false);
+      setActionLoading(null);
     }
   };
 
-  if (loading) {
+  const sortedArticles = useMemo(() => {
+    const list = [...articles];
+    if (activeTab === 'top') return list.sort((a, b) => score(b) - score(a));
+    if (activeTab === 'discussed') return list.sort((a, b) => (b.comment_count || 0) - (a.comment_count || 0));
+    return list.sort((a, b) => dateValue(b) - dateValue(a));
+  }, [articles, activeTab]);
+
+  const topArticles = useMemo(
+    () => [...articles].filter((a) => score(a) > 0).sort((a, b) => score(b) - score(a)).slice(0, 5),
+    [articles]
+  );
+  const discussedArticles = useMemo(
+    () =>
+      [...articles]
+        .filter((a) => (a.comment_count || 0) > 0)
+        .sort((a, b) => (b.comment_count || 0) - (a.comment_count || 0))
+        .slice(0, 5),
+    [articles]
+  );
+
+  if (!loading && (error || !source)) {
     return (
-      <div className="min-h-screen bg-[#0E1217] flex items-center justify-center">
-        <Loading />
+      <div className="min-h-screen bg-canvas">
+        <PageHeader onBack={onBack} title={sourceName} />
+        <EmptyState
+          icon="❌"
+          title={error || 'Source not found'}
+          action={
+            <button onClick={onBack} className="btn-primary">
+              Back to sources
+            </button>
+          }
+        />
       </div>
     );
   }
-
-  if (error || !source) {
-    return (
-      <div className="min-h-screen bg-[#0E1217] flex items-center justify-center">
-        <div className="text-center">
-          <div className="text-6xl mb-4">❌</div>
-          <h2 className="text-2xl font-semibold text-[#E1E7EF] mb-2">{error || 'Source not found'}</h2>
-          <button
-            onClick={onBack}
-            className="mt-4 px-6 py-2 bg-[#667eea] text-white rounded-lg hover:bg-[#5568d3]"
-          >
-            Go Back
-          </button>
-        </div>
-      </div>
-    );
-  }
-
-  // Sort articles
-  const sortedArticles = [...articles].sort((a, b) => {
-    if (activeTab === 'top') {
-      return (b.upvotes - b.downvotes) - (a.upvotes - a.downvotes);
-    } else if (activeTab === 'discussed') {
-      return b.comment_count - a.comment_count;
-    }
-    return new Date(b.published_at) - new Date(a.published_at);
-  });
-
-  const topArticles = [...articles]
-    .sort((a, b) => (b.upvotes - b.downvotes) - (a.upvotes - a.downvotes))
-    .slice(0, 6);
-
-  const discussedArticles = [...articles]
-    .sort((a, b) => b.comment_count - a.comment_count)
-    .slice(0, 6);
 
   return (
-    <div className="min-h-screen bg-[#0E1217]">
-      {/* Header */}
-      <div className="bg-[#0E1217]/95 backdrop-blur-lg border-b border-[#1C2128] sticky top-0 z-50">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4">
-          <div className="flex items-center gap-4">
-            <button
-              onClick={onBack}
-              className="text-[#7D8590] hover:text-[#E1E7EF] transition-colors"
-            >
-              <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" />
-              </svg>
-            </button>
-            
-            {/* Source Logo & Info */}
-            <div className="flex items-center gap-4 flex-1">
-              <img
-                src={source.logo}
-                alt={source.name}
-                className="w-16 h-16 rounded-xl object-cover bg-[#21262D]"
-                onError={(e) => {
-                  e.target.src = `https://ui-avatars.com/api/?name=${encodeURIComponent(source.name)}&background=667eea&color=fff&size=64`;
-                }}
-              />
-              <div className="flex-1">
-                <h1 className="text-2xl font-bold text-[#E1E7EF]">{source.name}</h1>
-                <p className="text-sm text-[#7D8590]">{source.description || 'Quality QA & testing content'}</p>
-              </div>
-              
-              {/* 🆕 Follow/Block Buttons with Tooltips */}
-              <div className="flex items-center gap-2">
-                <Tooltip content={isFollowing ? 'Unfollow this source' : 'Get updates from this source'}>
-                  <button
-                    onClick={handleFollowToggle}
-                    disabled={actionLoading || !currentUser}
-                    className={`
-                      flex items-center gap-2 px-4 py-2 rounded-lg transition-all text-sm font-medium
-                      ${isFollowing
-                        ? 'bg-[#667eea] text-white hover:bg-[#5568d3]'
-                        : 'bg-[#1C2128] border border-[#30363D] text-[#E1E7EF] hover:bg-[#21262D] hover:border-[#667eea]'
-                      }
-                      ${actionLoading || !currentUser ? 'opacity-50 cursor-not-allowed' : ''}
-                    `}
-                  >
-                    {actionLoading ? (
-                      <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin"></div>
-                    ) : isFollowing ? (
-                      <>
-                        <Check size={16} />
-                        <span>Following</span>
-                      </>
-                    ) : (
-                      <>
-                        <UserPlus size={16} />
-                        <span>Follow</span>
-                      </>
-                    )}
-                  </button>
-                </Tooltip>
+    <div className="min-h-screen bg-canvas">
+      <PageHeader
+        onBack={onBack}
+        title={source?.name || sourceName}
+        subtitle={source?.description || 'Quality QA & testing content'}
+        icon={<SourceLogo src={source?.logo} name={source?.name || sourceName} className="h-10 w-10 rounded-xl" />}
+        actions={
+          source && (
+            <>
+              <button
+                onClick={handleFollowToggle}
+                disabled={!!actionLoading || !currentUser}
+                aria-pressed={isFollowing}
+                className={`${isFollowing ? 'btn-primary' : 'btn-secondary'} px-3 py-2`}
+                title={isFollowing ? 'Unfollow this source' : 'Follow this source'}
+              >
+                {actionLoading === 'follow' ? <Spinner size={14} /> : isFollowing ? <Check size={15} /> : <UserPlus size={15} />}
+                <span className="hidden sm:inline">{isFollowing ? 'Following' : 'Follow'}</span>
+              </button>
+              <button
+                onClick={handleBlockToggle}
+                disabled={!!actionLoading || !currentUser}
+                aria-pressed={isBlocked}
+                className={`px-3 py-2 ${
+                  isBlocked
+                    ? 'btn border bg-red-500/15 text-red-400 border-red-500/40 hover:bg-red-500/25'
+                    : 'btn-secondary hover:border-red-500/40 hover:text-red-400'
+                }`}
+                title={isBlocked ? 'Unblock this source' : 'Hide articles from this source'}
+              >
+                {actionLoading === 'block' ? <Spinner size={14} /> : <Ban size={15} />}
+                <span className="hidden sm:inline">{isBlocked ? 'Blocked' : 'Block'}</span>
+              </button>
+            </>
+          )
+        }
+      />
 
-                <Tooltip content={isBlocked ? 'Unblock this source' : 'Hide articles from this source'}>
-                  <button
-                    onClick={handleBlockToggle}
-                    disabled={actionLoading || !currentUser}
-                    className={`
-                      flex items-center gap-2 px-4 py-2 rounded-lg transition-all text-sm font-medium
-                      ${isBlocked
-                        ? 'bg-red-500/20 text-red-400 border border-red-500/50 hover:bg-red-500/30'
-                        : 'bg-[#1C2128] border border-[#30363D] text-[#E1E7EF] hover:bg-[#21262D] hover:border-[#667eea]'
-                      }
-                      ${actionLoading || !currentUser ? 'opacity-50 cursor-not-allowed' : ''}
-                    `}
-                  >
-                    {actionLoading ? (
-                      <div className="w-4 h-4 border-2 border-current border-t-transparent rounded-full animate-spin"></div>
-                    ) : isBlocked ? (
-                      <>
-                        <Check size={16} />
-                        <span>Blocked</span>
-                      </>
-                    ) : (
-                      <>
-                        <UserMinus size={16} />
-                        <span>Block</span>
-                      </>
-                    )}
-                  </button>
-                </Tooltip>
-              </div>
-            </div>
+      <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
+        {loading ? (
+          <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,300px),1fr))] gap-4 sm:gap-5">
+            {Array.from({ length: 6 }).map((_, i) => (
+              <ArticleCardSkeleton key={i} />
+            ))}
           </div>
-        </div>
-      </div>
-
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
-        {/* Stats & Tags */}
-        <div className="mb-8">
-          <div className="flex flex-wrap items-center gap-3 mb-4">
-            <div className="px-3 py-1.5 bg-[#1C2128] border border-[#30363D] rounded-lg text-sm">
-              <span className="text-[#7D8590]">📰</span>
-              <span className="ml-2 text-[#E1E7EF] font-medium">{source.article_count || 0} articles</span>
-            </div>
-            
-            {source.is_trending && (
-              <div className="px-3 py-1.5 bg-[#667eea]/10 border border-[#667eea]/30 rounded-lg text-sm">
-                <span className="text-[#667eea] font-medium">🔥 Trending</span>
-              </div>
-            )}
-            
-            {source.category && (
-              <div className="px-3 py-1.5 bg-[#1C2128] border border-[#30363D] rounded-lg text-sm">
-                <span className="text-[#667eea]">{source.category}</span>
-              </div>
-            )}
-
-            {isFollowing && (
-              <div className="px-3 py-1.5 bg-[#667eea]/10 border border-[#667eea]/30 rounded-lg text-sm">
-                <span className="text-[#667eea] font-medium">✓ Following</span>
-              </div>
-            )}
-
-            {isBlocked && (
-              <div className="px-3 py-1.5 bg-red-500/10 border border-red-500/30 rounded-lg text-sm">
-                <span className="text-red-400 font-medium">🚫 Blocked</span>
-              </div>
-            )}
-          </div>
-        </div>
-
-        {/* Top Articles & Best Discussed - Two Column Layout */}
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-8">
-          {/* Most Upvoted Posts */}
-          <div>
-            <div className="flex items-center gap-2 mb-4">
-              <svg className="w-5 h-5 text-[#667eea]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 15l7-7 7 7" />
-              </svg>
-              <h2 className="text-lg font-semibold text-[#E1E7EF]">Most upvoted posts</h2>
-            </div>
-            <div className="space-y-3">
-              {topArticles.slice(0, 5).map((article) => (
-                <div
-                  key={article.id}
-                  className="bg-[#161B22] border border-[#30363D] rounded-lg p-4 hover:border-[#667eea] transition-colors cursor-pointer"
-                  onClick={() => window.open(article.url, '_blank')}
+        ) : (
+          <>
+            <div className="flex flex-wrap items-center gap-2 mb-8">
+              <span className="badge bg-elevated text-fg border border-line normal-case tracking-normal text-xs py-1 px-2.5">
+                <Newspaper size={13} className="text-muted" /> {compactNumber(source.article_count)} articles
+              </span>
+              {source.is_trending && (
+                <span className="badge bg-amber-500/10 text-amber-400 border border-amber-500/30 normal-case tracking-normal text-xs py-1 px-2.5">
+                  <Flame size={13} /> Trending
+                </span>
+              )}
+              {source.category && (
+                <span className="badge bg-brand/10 text-brand-soft border border-brand/30 normal-case tracking-normal text-xs py-1 px-2.5">
+                  {source.category.replace(/-/g, ' ')}
+                </span>
+              )}
+              {isBlocked && (
+                <span className="badge bg-red-500/10 text-red-400 border border-red-500/30 normal-case tracking-normal text-xs py-1 px-2.5">
+                  Hidden from your feed
+                </span>
+              )}
+              {source.url && (
+                <a
+                  href={source.url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="ml-auto inline-flex items-center gap-1.5 text-xs font-medium text-muted hover:text-brand-soft"
                 >
-                  <h3 className="font-medium text-[#E1E7EF] mb-2 line-clamp-2 text-sm">
-                    {article.title}
-                  </h3>
-                  <div className="flex items-center gap-3 text-xs text-[#7D8590]">
-                    <span className="flex items-center gap-1">
-                      ⬆️ {article.upvotes}
-                    </span>
-                    <span className="flex items-center gap-1">
-                      💬 {article.comment_count}
-                    </span>
-                    <span>{new Date(article.published_at).toLocaleDateString()}</span>
-                  </div>
-                </div>
-              ))}
+                  Visit website <ExternalLink size={13} />
+                </a>
+              )}
             </div>
-          </div>
 
-          {/* Best Discussed Posts */}
-          <div>
-            <div className="flex items-center gap-2 mb-4">
-              <svg className="w-5 h-5 text-[#667eea]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z" />
-              </svg>
-              <h2 className="text-lg font-semibold text-[#E1E7EF]">Best discussed posts</h2>
-            </div>
-            <div className="space-y-3">
-              {discussedArticles.slice(0, 5).map((article) => (
-                <div
-                  key={article.id}
-                  className="bg-[#161B22] border border-[#30363D] rounded-lg p-4 hover:border-[#667eea] transition-colors cursor-pointer"
-                  onClick={() => window.open(article.url, '_blank')}
-                >
-                  <h3 className="font-medium text-[#E1E7EF] mb-2 line-clamp-2 text-sm">
-                    {article.title}
-                  </h3>
-                  <div className="flex items-center gap-3 text-xs text-[#7D8590]">
-                    <span className="flex items-center gap-1">
-                      💬 {article.comment_count}
-                    </span>
-                    <span className="flex items-center gap-1">
-                      ⬆️ {article.upvotes}
-                    </span>
-                    <span>{new Date(article.published_at).toLocaleDateString()}</span>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
-        </div>
+            {(topArticles.length > 0 || discussedArticles.length > 0) && (
+              <div className="grid grid-cols-1 lg:grid-cols-2 gap-5 mb-10">
+                <HighlightList title="Most upvoted" icon={ArrowBigUp} items={topArticles} metric={(a) => score(a)} />
+                <HighlightList
+                  title="Most discussed"
+                  icon={MessageSquare}
+                  items={discussedArticles}
+                  metric={(a) => a.comment_count || 0}
+                />
+              </div>
+            )}
 
-        {/* All Articles Section */}
-        <div className="mt-8">
-          <div className="flex items-center justify-between mb-6">
-            <h2 className="text-xl font-bold text-[#E1E7EF]">All Articles</h2>
-            
-            {/* Sort Tabs */}
-            <div className="flex items-center gap-2">
-              {[
-                { id: 'recent', label: 'Recent' },
-                { id: 'top', label: 'Top' },
-                { id: 'discussed', label: 'Discussed' }
-              ].map((tab) => (
-                <Tooltip key={tab.id} content={`Sort by ${tab.label.toLowerCase()}`}>
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-5">
+              <h2 className="text-lg font-bold text-fg">All articles</h2>
+              <div role="tablist" className="flex gap-1 p-1 rounded-xl bg-surface border border-line self-start">
+                {[
+                  { id: 'recent', label: 'Recent' },
+                  { id: 'top', label: 'Top' },
+                  { id: 'discussed', label: 'Discussed' },
+                ].map((tab) => (
                   <button
+                    key={tab.id}
+                    role="tab"
+                    aria-selected={activeTab === tab.id}
                     onClick={() => setActiveTab(tab.id)}
-                    className={`px-4 py-2 rounded-lg text-sm font-medium transition-all ${
-                      activeTab === tab.id
-                        ? 'bg-[#667eea] text-white'
-                        : 'bg-[#1C2128] text-[#7D8590] hover:bg-[#21262D]'
+                    className={`px-3.5 py-1.5 rounded-lg text-sm font-medium transition-colors ${
+                      activeTab === tab.id ? 'bg-raised text-fg shadow-sm' : 'text-muted hover:text-fg'
                     }`}
                   >
                     {tab.label}
                   </button>
-                </Tooltip>
-              ))}
+                ))}
+              </div>
             </div>
-          </div>
 
-          {/* Articles Grid */}
-          {sortedArticles.length === 0 ? (
-            <div className="text-center py-20">
-              <div className="text-6xl mb-4">🔭</div>
-              <h3 className="text-xl font-semibold text-[#E1E7EF] mb-2">
-                No articles yet
-              </h3>
-              <p className="text-[#7D8590]">
-                Check back later for new content from this source
-              </p>
-            </div>
-          ) : (
-            <div className="grid grid-cols-[repeat(auto-fill,minmax(320px,1fr))] gap-6">
-              {sortedArticles.map((article) => (
-                <ArticleCard
-                  key={article.id}
-                  article={article}
-                  currentUser={currentUser}
-                  onArticleUpdate={onArticleUpdate}
-                />
-              ))}
-            </div>
-          )}
-        </div>
-      </div>
+            {sortedArticles.length === 0 ? (
+              <EmptyState icon="🔭" title="No articles yet" description="Check back later for new content from this source." />
+            ) : (
+              <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,300px),1fr))] gap-4 sm:gap-5">
+                {sortedArticles.map((article) => (
+                  <ArticleCard
+                    key={article.id}
+                    article={article}
+                    currentUser={currentUser}
+                    onArticleUpdate={(updated) => {
+                      setArticles((prev) => prev.map((a) => (a.id === updated.id ? { ...a, ...updated } : a)));
+                      onArticleUpdate?.(updated);
+                    }}
+                  />
+                ))}
+              </div>
+            )}
+          </>
+        )}
+      </main>
     </div>
+  );
+}
+
+function HighlightList({ title, icon: Icon, items, metric }) {
+  if (items.length === 0) return null;
+  return (
+    <section className="card p-4 sm:p-5">
+      <h2 className="flex items-center gap-2 text-sm font-semibold text-fg mb-3">
+        <Icon size={16} className="text-brand-soft" /> {title}
+      </h2>
+      <ol className="space-y-1">
+        {items.map((a, i) => (
+          <li key={a.id}>
+            <a
+              href={getArticleUrl(a) || undefined}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="group flex items-start gap-3 rounded-lg p-2 -mx-2 hover:bg-raised transition-colors"
+            >
+              <span className="text-xs font-bold text-subtle w-4 pt-0.5 tabular-nums">{i + 1}</span>
+              <div className="flex-1 min-w-0">
+                <p className="text-sm font-medium text-fg line-clamp-1 group-hover:text-brand-soft">{a.title}</p>
+                <p className="text-xs text-muted mt-0.5">
+                  {formatDate(getArticleDate(a))} · <Icon size={11} className="inline -mt-0.5" /> {metric(a)}
+                </p>
+              </div>
+              <ArrowUpRight size={14} className="text-subtle opacity-0 group-hover:opacity-100 mt-0.5" />
+            </a>
+          </li>
+        ))}
+      </ol>
+    </section>
   );
 }

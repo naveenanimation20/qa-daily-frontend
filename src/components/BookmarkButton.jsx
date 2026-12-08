@@ -1,66 +1,64 @@
-import { useState, useEffect } from 'react';
+import { useEffect, useState, useSyncExternalStore } from 'react';
 import { Bookmark } from 'lucide-react';
-import api from '../services/api';
+import bookmarkStore from '../utils/bookmarkStore';
+import toast from '../utils/toast';
 
-export default function BookmarkButton({ articleId, onBookmarkChange }) {
-  const [isBookmarked, setIsBookmarked] = useState(false);
-  const [loading, setLoading] = useState(false);
+export default function BookmarkButton({ articleId, onBookmarkChange, variant = 'icon' }) {
+  const isBookmarked = useSyncExternalStore(bookmarkStore.subscribe, () => bookmarkStore.has(articleId));
+  const [busy, setBusy] = useState(false);
 
   useEffect(() => {
-    checkBookmarkStatus();
-  }, [articleId]);
+    bookmarkStore.load();
+  }, []);
 
-  const checkBookmarkStatus = async () => {
-    try {
-      const response = await api.getBookmarks();
-      const bookmarked = response.bookmarks?.some(b => b.id === articleId);
-      setIsBookmarked(bookmarked);
-    } catch (error) {
-      console.error('Error checking bookmark:', error);
-    }
-  };
-
-  const toggleBookmark = async (e) => {
+  const toggle = async (e) => {
     e.preventDefault();
     e.stopPropagation();
-    
-    if (loading) return;
-    
-    setLoading(true);
-    const oldState = isBookmarked;
-    
-    setIsBookmarked(!isBookmarked);
-    
+    if (busy) return;
+    setBusy(true);
     try {
-      if (isBookmarked) {
-        await api.unbookmarkArticle(articleId);
-      } else {
-        await api.bookmarkArticle(articleId);
-      }
-      
-      if (onBookmarkChange) {
-        onBookmarkChange(!isBookmarked);
-      }
-    } catch (error) {
-      console.error('Error toggling bookmark:', error);
-      setIsBookmarked(oldState);
+      const now = await bookmarkStore.toggle(articleId);
+      onBookmarkChange?.(now);
+      toast.success(now ? 'Saved to bookmarks' : 'Removed from bookmarks', 2000);
+    } catch {
+      toast.error('Could not update bookmark. Please try again.');
     } finally {
-      setLoading(false);
+      setBusy(false);
     }
   };
+
+  const label = isBookmarked ? 'Remove bookmark' : 'Bookmark';
+
+  if (variant === 'full') {
+    return (
+      <button
+        onClick={toggle}
+        disabled={busy}
+        aria-pressed={isBookmarked}
+        className={`btn w-full border ${
+          isBookmarked
+            ? 'bg-brand/15 border-brand/40 text-brand-soft hover:bg-brand/20'
+            : 'bg-elevated border-line text-fg hover:bg-raised'
+        }`}
+      >
+        <Bookmark size={16} fill={isBookmarked ? 'currentColor' : 'none'} />
+        {isBookmarked ? 'Bookmarked' : 'Bookmark'}
+      </button>
+    );
+  }
 
   return (
     <button
-      onClick={toggleBookmark}
-      disabled={loading}
-      className={`p-2 rounded-lg transition-all ${
-        isBookmarked
-          ? 'text-[#667eea] bg-[#667eea]/10 hover:bg-[#667eea]/20'
-          : 'text-[#7D8590] hover:text-[#667eea] hover:bg-[#667eea]/5'
-      } disabled:opacity-50`}
-      title={isBookmarked ? 'Remove bookmark' : 'Bookmark'}
+      onClick={toggle}
+      disabled={busy}
+      aria-pressed={isBookmarked}
+      aria-label={label}
+      title={label}
+      className={`inline-flex h-8 w-8 items-center justify-center rounded-lg transition-colors disabled:opacity-50 ${
+        isBookmarked ? 'text-brand-soft bg-brand/15 hover:bg-brand/25' : 'text-muted hover:text-brand-soft hover:bg-brand/10'
+      }`}
     >
-      <Bookmark size={18} fill={isBookmarked ? 'currentColor' : 'none'} />
+      <Bookmark size={16} fill={isBookmarked ? 'currentColor' : 'none'} />
     </button>
   );
 }

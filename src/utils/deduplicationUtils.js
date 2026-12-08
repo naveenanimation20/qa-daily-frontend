@@ -104,27 +104,34 @@ export const deduplicateArticles = (articles, options = {}) => {
   }
 
   const seen = new Set();
+  const seenIds = new Set();
   const normalizedUrls = new Set();
   const uniqueArticles = [];
 
   for (const article of articles) {
     let isDuplicate = false;
+    // The API returns `link`; older payloads used `url`.
+    const articleUrl = article.url || article.link;
+
+    // Same id twice (e.g. page boundaries shifting as new articles arrive)
+    if (article.id != null) {
+      if (seenIds.has(article.id)) continue;
+      seenIds.add(article.id);
+    }
 
     // Check exact URL duplicates
-    if (byUrl && article.url) {
-      if (seen.has(article.url)) {
-        console.log('🚫 Duplicate URL removed:', article.url);
+    if (byUrl && articleUrl) {
+      if (seen.has(articleUrl)) {
         isDuplicate = true;
       } else {
-        seen.add(article.url);
+        seen.add(articleUrl);
       }
     }
 
     // Check normalized URL duplicates (catches dev.to, medium, etc.)
-    if (!isDuplicate && byNormalizedUrl && article.url) {
-      const normalized = normalizeUrl(article.url);
+    if (!isDuplicate && byNormalizedUrl && articleUrl) {
+      const normalized = normalizeUrl(articleUrl);
       if (normalizedUrls.has(normalized)) {
-        console.log('🚫 Duplicate normalized URL removed:', article.url, '→', normalized);
         isDuplicate = true;
       } else {
         normalizedUrls.add(normalized);
@@ -136,11 +143,6 @@ export const deduplicateArticles = (articles, options = {}) => {
       for (const existingArticle of uniqueArticles) {
         const similarity = calculateSimilarity(article.title, existingArticle.title);
         if (similarity >= titleThreshold) {
-          console.log('🚫 Similar title removed:', {
-            new: article.title,
-            existing: existingArticle.title,
-            similarity: similarity.toFixed(2)
-          });
           isDuplicate = true;
           break;
         }
@@ -151,8 +153,6 @@ export const deduplicateArticles = (articles, options = {}) => {
       uniqueArticles.push(article);
     }
   }
-
-  console.log(`✅ Deduplication: ${articles.length} → ${uniqueArticles.length} articles (removed ${articles.length - uniqueArticles.length} duplicates)`);
 
   return uniqueArticles;
 };
