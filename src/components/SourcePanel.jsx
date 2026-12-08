@@ -3,6 +3,7 @@ import { Search, X, ChevronRight, Check } from 'lucide-react';
 import api from '../services/api';
 import toast from '../utils/toast';
 import Spinner from './ui/Spinner';
+import { compactNumber } from '../utils/format';
 
 const CATEGORY_META = {
   automation: { icon: '🤖', label: 'Automation', order: 1 },
@@ -19,6 +20,31 @@ const CATEGORY_META = {
   other: { icon: '📚', label: 'Other', order: 99 },
 };
 
+// The backend lists a few publishers twice under different ids (an old feed
+// and a newer one). Show each name once; its checkbox covers every id.
+function mergeByName(list) {
+  const byName = new Map();
+  list.forEach((raw) => {
+    const id = String(raw.id);
+    const count = raw.article_count == null ? null : Number(raw.article_count);
+    const key = (raw.name || id).trim().toLowerCase();
+    const existing = byName.get(key);
+    if (!existing) {
+      byName.set(key, { key, name: raw.name || id, category: raw.category, ids: [id], count, best: count ?? -1 });
+      return;
+    }
+    existing.ids.push(id);
+    if (count != null) existing.count = (existing.count || 0) + count;
+    // Use the category of the feed that actually has articles.
+    if ((count ?? -1) > existing.best) {
+      existing.best = count;
+      existing.category = raw.category;
+    }
+  });
+  // Busiest sources first; ones with no articles yet sink to the bottom.
+  return [...byName.values()].sort((a, b) => (b.count ?? 0) - (a.count ?? 0) || a.name.localeCompare(b.name));
+}
+
 function SourcePanel({ onSourcesChange, selectedSources, isOpen, onToggle }) {
   const [sources, setSources] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -33,9 +59,9 @@ function SourcePanel({ onSourcesChange, selectedSources, isOpen, onToggle }) {
     setLoading(true);
     setLoadFailed(false);
     api
-      .getAllSources()
+      .getSources()
       .then((data) => {
-        if (!cancelled) setSources((data.sources || []).map((s) => ({ ...s, id: String(s.id) })));
+        if (!cancelled) setSources(mergeByName(data?.all || data?.sources || []));
       })
       .catch(() => !cancelled && setLoadFailed(true))
       .finally(() => !cancelled && setLoading(false));
@@ -48,6 +74,11 @@ function SourcePanel({ onSourcesChange, selectedSources, isOpen, onToggle }) {
   useEffect(() => () => clearTimeout(saveTimer.current), []);
 
   const selectedSet = useMemo(() => new Set((selectedSources || []).map(String)), [selectedSources]);
+
+  // Saved preferences can contain ids of sources that were removed or renamed.
+  // Filtering by those silently empties the feed, so drop them once the list loads.
+  const knownIds = useMemo(() => new Set(sources.flatMap((s) => s.ids)), [sources]);
+  const prunedRef = useRef(false);
 
   // Debounced persistence: rapid toggles send one request with the final state
   // instead of racing several PUTs that could land out of order.
@@ -73,14 +104,24 @@ function SourcePanel({ onSourcesChange, selectedSources, isOpen, onToggle }) {
     [onSourcesChange, persist]
   );
 
-  const toggleSource = (id) => {
+  useEffect(() => {
+    if (prunedRef.current || knownIds.size === 0 || selectedSet.size === 0) return;
+    prunedRef.current = true;
+    const valid = [...selectedSet].filter((id) => knownIds.has(id));
+    if (valid.length !== selectedSet.size) apply(valid);
+  }, [knownIds, selectedSet, apply]);
+
+  const isOn = (source) => source.ids.every((id) => selectedSet.has(id));
+
+  const toggleSource = (source) => {
     const next = new Set(selectedSet);
-    next.has(id) ? next.delete(id) : next.add(id);
+    const on = isOn(source);
+    source.ids.forEach((id) => (on ? next.delete(id) : next.add(id)));
     apply([...next]);
   };
 
   const toggleCategoryAll = (categorySources) => {
-    const ids = categorySources.map((s) => s.id);
+    const ids = categorySources.flatMap((s) => s.ids);
     const allOn = ids.every((id) => selectedSet.has(id));
     const next = new Set(selectedSet);
     ids.forEach((id) => (allOn ? next.delete(id) : next.add(id)));
@@ -108,14 +149,14 @@ function SourcePanel({ onSourcesChange, selectedSources, isOpen, onToggle }) {
   }, [sources, searchQuery]);
 
   const searching = searchQuery.trim().length > 0;
-  const selectedCount = selectedSet.size;
+  const selectedCount = sources.filter(isOn).length;
   const totalCount = sources.length;
 
   return (
     <>
       {/* Mobile backdrop */}
       {isOpen && (
-        <div className="fixed inset-0 z-40 bg-slate-900/40 backdrop-blur-sm lg:hidden animate-fade-in" onClick={onToggle} />
+        <div className="fixed inset-0 z-40 bg-slate-900/40 dark:bg-black/60 backdrop-blur-sm lg:hidden animate-fade-in" onClick={onToggle} />
       )}
 
       <aside
@@ -163,7 +204,7 @@ function SourcePanel({ onSourcesChange, selectedSources, isOpen, onToggle }) {
           </div>
           <div className="flex gap-2">
             <button
-              onClick={() => apply(sources.map((s) => s.id), 'all')}
+              onClick={() => apply([...knownIds], 'all')}
               disabled={totalCount === 0 || selectedCount === totalCount}
               className="btn-secondary btn-sm flex-1"
             >
@@ -195,7 +236,7 @@ function SourcePanel({ onSourcesChange, selectedSources, isOpen, onToggle }) {
             grouped.map(([category, list]) => {
               const meta = CATEGORY_META[category] || { icon: '📁', label: category };
               const isExpanded = searching || expanded.has(category);
-              const selectedIn = list.filter((s) => selectedSet.has(s.id)).length;
+              const selectedIn = list.filter(isOn).length;
               const allOn = selectedIn === list.length;
               return (
                 <div key={category} className="mb-0.5">
@@ -225,13 +266,15 @@ function SourcePanel({ onSourcesChange, selectedSources, isOpen, onToggle }) {
                   {isExpanded && (
                     <div className="ml-5 pl-2 border-l border-line my-1 space-y-0.5">
                       {list.map((source) => {
-                        const on = selectedSet.has(source.id);
+                        const on = isOn(source);
+                        const empty = source.count === 0;
                         return (
                           <button
-                            key={source.id}
+                            key={source.key}
                             role="checkbox"
                             aria-checked={on}
-                            onClick={() => toggleSource(source.id)}
+                            onClick={() => toggleSource(source)}
+                            title={empty ? 'No articles from this source yet' : undefined}
                             className="group w-full flex items-center gap-2.5 px-2.5 py-1.5 rounded-lg hover:bg-raised transition-colors text-left"
                           >
                             <span
@@ -241,9 +284,18 @@ function SourcePanel({ onSourcesChange, selectedSources, isOpen, onToggle }) {
                             >
                               {on && <Check size={12} className="text-white" strokeWidth={3} />}
                             </span>
-                            <span className={`text-sm truncate ${on ? 'text-fg' : 'text-muted group-hover:text-fg'}`}>
+                            <span
+                              className={`flex-1 text-sm truncate ${
+                                on ? 'text-fg' : empty ? 'text-subtle' : 'text-muted group-hover:text-fg'
+                              }`}
+                            >
                               {source.name}
                             </span>
+                            {source.count != null && (
+                              <span className="text-[11px] tabular-nums text-subtle flex-shrink-0">
+                                {compactNumber(source.count)}
+                              </span>
+                            )}
                           </button>
                         );
                       })}

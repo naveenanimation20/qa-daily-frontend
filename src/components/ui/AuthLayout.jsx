@@ -1,7 +1,9 @@
+import ThemeToggle from './ThemeToggle';
+
 export default function AuthLayout({ subtitle, children, footer }) {
   return (
-    <div className="min-h-screen bg-canvas flex items-center justify-center p-4">
-
+    <div className="relative min-h-screen bg-canvas flex items-center justify-center p-4">
+      <ThemeToggle className="absolute top-4 right-4" />
       <div className="w-full max-w-md">
         <div className="text-center mb-8">
           <div className="mx-auto mb-4 h-11 w-11 rounded-xl bg-brand flex items-center justify-center">

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Search, X, Plus, User, Bookmark, Layers, LogOut, ChevronDown, PanelLeft } from 'lucide-react';
+import ThemeToggle from './ui/ThemeToggle';
 import Avatar from './ui/Avatar';
 import useClickOutside from '../hooks/useClickOutside';
 
@@ -44,6 +45,12 @@ export default function Header({
     const t = setTimeout(() => onSearch?.(searchValue.trim()), 400);
     return () => clearTimeout(t);
   }, [searchValue, onSearch]);
+
+  // Keep the box in sync when the search is cleared from outside
+  // (e.g. "Reset filters").
+  useEffect(() => {
+    setSearchValue((current) => (current.trim() === searchQuery ? current : searchQuery));
+  }, [searchQuery]);
 
   // "/" focuses search, like most content sites.
   useEffect(() => {
@@ -117,6 +124,8 @@ export default function Header({
             </kbd>
           )}
         </div>
+
+        <ThemeToggle className="flex-shrink-0" />
 
         <button onClick={onSubmitClick} className="btn-primary hidden md:inline-flex h-10">
           <Plus size={16} />

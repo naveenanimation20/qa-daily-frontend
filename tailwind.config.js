@@ -1,41 +1,42 @@
+const v = (name) => `rgb(var(--c-${name}) / <alpha-value>)`;
+
 /** @type {import('tailwindcss').Config} */
 export default {
+  darkMode: 'class',
   content: [
     "./index.html",
     "./src/**/*.{js,ts,jsx,tsx}",
   ],
   theme: {
     extend: {
+      // Every color is a CSS variable (see index.css) so light and dark
+      // themes share the same class names.
       colors: {
-        // Surfaces: page background → cards → subtle fills
-        canvas: '#F5F7FA',
-        surface: '#FFFFFF',
-        elevated: '#F2F4F7',
-        raised: '#E9EDF2',
-        // Borders
-        line: '#E3E7ED',
-        'line-strong': '#CDD4DD',
-        // Text
-        fg: '#0F172A',
-        muted: '#4B5565',
-        subtle: '#8A94A6',
-        // Brand (solid blue, no gradients)
+        canvas: v('canvas'),
+        surface: v('surface'),
+        elevated: v('elevated'),
+        raised: v('raised'),
+        line: v('line'),
+        'line-strong': v('line-strong'),
+        fg: v('fg'),
+        muted: v('muted'),
+        subtle: v('subtle'),
         brand: {
-          DEFAULT: '#1D5BD8',
-          strong: '#174BB5',
-          soft: '#1D5BD8',
-          tint: '#EAF1FD',
+          DEFAULT: v('brand'),
+          strong: v('brand-strong'),
+          soft: v('brand-soft'),
+          tint: v('brand-tint'),
         },
-        'brand-2': '#1D5BD8',
+        'brand-2': v('brand'),
       },
       fontFamily: {
         sans: ['Inter', '-apple-system', 'BlinkMacSystemFont', 'Segoe UI', 'Roboto', 'sans-serif'],
       },
       boxShadow: {
-        card: '0 1px 2px rgba(16,24,40,.04)',
-        lift: '0 4px 16px -4px rgba(16,24,40,.10), 0 2px 4px -2px rgba(16,24,40,.06)',
+        card: 'var(--shadow-card)',
+        lift: 'var(--shadow-lift)',
         glow: 'none',
-        pop: '0 12px 32px -8px rgba(16,24,40,.18), 0 4px 8px -4px rgba(16,24,40,.06)',
+        pop: 'var(--shadow-pop)',
       },
       keyframes: {
         'fade-in': { from: { opacity: 0 }, to: { opacity: 1 } },
