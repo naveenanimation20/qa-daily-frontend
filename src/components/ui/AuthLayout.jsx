@@ -1,4 +1,5 @@
 import ThemeToggle from './ThemeToggle';
+import LogoMark from './LogoMark';
 
 export default function AuthLayout({ subtitle, children, footer }) {
   return (
@@ -6,6 +7,7 @@ export default function AuthLayout({ subtitle, children, footer }) {
       <ThemeToggle className="absolute top-4 right-4" />
       <div className="w-full max-w-md">
         <div className="text-center mb-8">
+          <LogoMark size={52} className="mx-auto mb-5" />
           <p className="dateline">The daily paper for testers</p>
           <h1 className="mt-2 font-display text-5xl font-semibold tracking-tight text-fg">
             QA <span className="italic font-medium text-brand">Daily</span>

@@ -1,15 +1,14 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Search, X, Plus, User, Bookmark, Layers, LogOut, ChevronDown, PanelLeft } from 'lucide-react';
 import ThemeToggle from './ui/ThemeToggle';
+import LogoMark from './ui/LogoMark';
 import Avatar from './ui/Avatar';
 import useClickOutside from '../hooks/useClickOutside';
 
 export function Logo({ compact = false }) {
   return (
     <div className="flex items-center gap-2 flex-shrink-0 select-none" aria-label="QA Daily">
-      <span className="flex h-8 w-8 items-center justify-center rounded-md bg-fg font-display text-lg font-bold leading-none text-canvas">
-        Q
-      </span>
+      <LogoMark size={32} />
       {!compact && (
         <span className="hidden sm:inline font-display text-[22px] font-semibold tracking-tight text-fg">
           QA <span className="italic font-medium text-brand">Daily</span>
