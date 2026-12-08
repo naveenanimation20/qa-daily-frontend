@@ -29,6 +29,8 @@ export default function Header({
   onSourcesClick,
   onToggleSourcePanel,
   sourcePanelOpen,
+  onSignIn,
+  onSignUp,
 }) {
   const [showMenu, setShowMenu] = useState(false);
   const [searchValue, setSearchValue] = useState(searchQuery);
@@ -150,52 +152,65 @@ export default function Header({
           <ThemeToggle />
         </nav>
 
-        <button onClick={onSubmitClick} className="btn-primary hidden md:inline-flex h-10 rounded-lg">
-          <Plus size={16} />
-          Submit
-        </button>
-
-        {/* User menu */}
-        <div className="relative flex-shrink-0" ref={menuRef}>
-          <button
-            onClick={() => setShowMenu((v) => !v)}
-            aria-haspopup="menu"
-            aria-expanded={showMenu}
-            aria-label="Account menu"
-            className="flex items-center gap-1.5 rounded-full p-0.5 pr-1 sm:pr-2 hover:bg-raised transition-colors"
-          >
-            <Avatar src={profileImage} name={user?.name || user?.email} size="sm" className="ring-2 ring-brand/30" />
-            <ChevronDown size={15} className={`text-muted hidden sm:block transition-transform ${showMenu ? 'rotate-180' : ''}`} />
+        {!user ? (
+          <div className="flex items-center gap-2 flex-shrink-0">
+            <button onClick={onSignIn} className="btn-ghost hidden sm:inline-flex h-10 px-3">
+              Sign in
+            </button>
+            <button onClick={onSignUp} className="btn-primary h-10 rounded-lg px-3 sm:px-4">
+              Sign up
+            </button>
+          </div>
+        ) : (
+          <>
+          <button onClick={onSubmitClick} className="btn-primary hidden md:inline-flex h-10 rounded-lg">
+            <Plus size={16} />
+            Submit
           </button>
 
-          {showMenu && (
-            <div className="menu right-0 mt-2 w-64 p-1.5" role="menu">
-              <div className="flex items-center gap-3 px-3 py-2.5 mb-1 border-b border-line">
-                <Avatar src={profileImage} name={user?.name || user?.email} size="md" />
-                <div className="min-w-0">
-                  <p className="text-sm font-semibold text-fg truncate">{user?.name || 'Your account'}</p>
-                  <p className="text-xs text-muted truncate">{user?.email}</p>
+          {/* User menu */}
+          <div className="relative flex-shrink-0" ref={menuRef}>
+            <button
+              onClick={() => setShowMenu((v) => !v)}
+              aria-haspopup="menu"
+              aria-expanded={showMenu}
+              aria-label="Account menu"
+              className="flex items-center gap-1.5 rounded-full p-0.5 pr-1 sm:pr-2 hover:bg-raised transition-colors"
+            >
+              <Avatar src={profileImage} name={user?.name || user?.email} size="sm" className="ring-2 ring-brand/30" />
+              <ChevronDown size={15} className={`text-muted hidden sm:block transition-transform ${showMenu ? 'rotate-180' : ''}`} />
+            </button>
+
+            {showMenu && (
+              <div className="menu right-0 mt-2 w-64 p-1.5" role="menu">
+                <div className="flex items-center gap-3 px-3 py-2.5 mb-1 border-b border-line">
+                  <Avatar src={profileImage} name={user?.name || user?.email} size="md" />
+                  <div className="min-w-0">
+                    <p className="text-sm font-semibold text-fg truncate">{user?.name || 'Your account'}</p>
+                    <p className="text-xs text-muted truncate">{user?.email}</p>
+                  </div>
                 </div>
+                <button role="menuitem" className="menu-item" onClick={go(onProfileClick)}>
+                  <User size={16} className="text-muted" /> My profile
+                </button>
+                <button role="menuitem" className="menu-item" onClick={go(onBookmarksClick)}>
+                  <Bookmark size={16} className="text-muted" /> Bookmarks
+                </button>
+                <button role="menuitem" className="menu-item" onClick={go(onSourcesClick)}>
+                  <Layers size={16} className="text-muted" /> Browse sources
+                </button>
+                <button role="menuitem" className="menu-item md:hidden" onClick={go(onSubmitClick)}>
+                  <Plus size={16} className="text-muted" /> Submit article
+                </button>
+                <div className="my-1 border-t border-line" />
+                <button role="menuitem" className="menu-item text-red-600" onClick={go(onLogout)}>
+                  <LogOut size={16} /> Log out
+                </button>
               </div>
-              <button role="menuitem" className="menu-item" onClick={go(onProfileClick)}>
-                <User size={16} className="text-muted" /> My profile
-              </button>
-              <button role="menuitem" className="menu-item" onClick={go(onBookmarksClick)}>
-                <Bookmark size={16} className="text-muted" /> Bookmarks
-              </button>
-              <button role="menuitem" className="menu-item" onClick={go(onSourcesClick)}>
-                <Layers size={16} className="text-muted" /> Browse sources
-              </button>
-              <button role="menuitem" className="menu-item md:hidden" onClick={go(onSubmitClick)}>
-                <Plus size={16} className="text-muted" /> Submit article
-              </button>
-              <div className="my-1 border-t border-line" />
-              <button role="menuitem" className="menu-item text-red-600" onClick={go(onLogout)}>
-                <LogOut size={16} /> Log out
-              </button>
-            </div>
-          )}
-        </div>
+            )}
+          </div>
+          </>
+        )}
       </div>
     </header>
   );
