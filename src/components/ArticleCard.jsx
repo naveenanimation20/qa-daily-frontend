@@ -1,24 +1,73 @@
 import { useEffect, useState } from 'react';
-import { ArrowUpRight, ArrowBigUp, MessageSquare, Clock } from 'lucide-react';
+import { ArrowUpRight, ArrowBigUp, MessageSquare } from 'lucide-react';
 import BookmarkButton from './BookmarkButton';
 import ArticleModal from './ArticleModal';
 import { getInitials, getArticleDate, getArticleUrl, getSourceName, timeAgo, compactNumber } from '../utils/format';
+import { CATEGORIES } from '../utils/constants';
 
-// Deterministic soft tint per source so placeholders vary but stay calm.
-const TINTS = [
-  'bg-blue-50 dark:bg-blue-500/10',
-  'bg-sky-50 dark:bg-sky-500/10',
-  'bg-slate-100 dark:bg-slate-400/10',
-  'bg-indigo-50 dark:bg-indigo-500/10',
-  'bg-cyan-50 dark:bg-cyan-500/10',
-  'bg-gray-100 dark:bg-gray-400/10',
-];
+const CATEGORY_NAMES = Object.fromEntries(CATEGORIES.map((c) => [c.id, c.name]));
+const categoryLabel = (id) => (id ? CATEGORY_NAMES[id] || id.replace(/-/g, ' ') : null);
 
-const hash = (s = '') => [...s].reduce((acc, c) => (c.charCodeAt(0) + ((acc << 5) - acc)) | 0, 0);
-const tintFor = (text) => TINTS[Math.abs(hash(text || 'qa')) % TINTS.length];
+// Placeholder for articles without an image: the source's initials set large
+// in the headline serif, like a section front without a photo.
+function Placeholder({ source, large = false }) {
+  return (
+    <div className="h-full w-full bg-elevated flex items-center justify-center">
+      <span className={`font-display font-semibold text-subtle/70 ${large ? 'text-7xl' : 'text-5xl'}`}>
+        {getInitials(source)}
+      </span>
+    </div>
+  );
+}
 
+function Byline({ source, sourceLogo, date, className = '' }) {
+  return (
+    <div className={`flex items-center gap-2 min-w-0 text-xs ${className}`}>
+      {sourceLogo ? (
+        <img
+          src={sourceLogo}
+          alt=""
+          referrerPolicy="no-referrer"
+          className="h-4 w-4 rounded-sm bg-white flex-shrink-0"
+          onError={(e) => (e.currentTarget.style.display = 'none')}
+        />
+      ) : null}
+      <span className="font-semibold text-fg/80 truncate">{source}</span>
+      {date && (
+        <>
+          <span className="text-subtle">/</span>
+          <span className="text-subtle whitespace-nowrap">{timeAgo(date)}</span>
+        </>
+      )}
+    </div>
+  );
+}
 
-export default function ArticleCard({ article, currentUser, onArticleUpdate, onBookmarkChange }) {
+function Stats({ article, net }) {
+  return (
+    <div className="flex items-center gap-3 text-xs text-subtle">
+      <span
+        className={`inline-flex items-center gap-1 ${net > 0 ? 'text-brand font-semibold' : ''}`}
+        title={`${article.upvotes || 0} upvotes · ${article.downvotes || 0} downvotes`}
+      >
+        <ArrowBigUp size={15} />
+        {compactNumber(net)}
+      </span>
+      <span className="inline-flex items-center gap-1" title="Comments">
+        <MessageSquare size={13} />
+        {compactNumber(article.comment_count)}
+      </span>
+    </div>
+  );
+}
+
+/**
+ * variant:
+ *   card    – grid card (default)
+ *   lead    – the day's top story, large image and headline
+ *   compact – headline row with a small thumbnail, for the list beside the lead
+ */
+export default function ArticleCard({ article, currentUser, onArticleUpdate, onBookmarkChange, variant = 'card' }) {
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [localArticle, setLocalArticle] = useState(article);
   const [imgFailed, setImgFailed] = useState(false);
@@ -31,6 +80,8 @@ export default function ArticleCard({ article, currentUser, onArticleUpdate, onB
   const sourceLogo = localArticle.source_logo;
   const date = getArticleDate(localArticle);
   const net = (localArticle.upvotes || 0) - (localArticle.downvotes || 0);
+  const kicker = categoryLabel(localArticle.category);
+  const description = localArticle.description || localArticle.summary;
 
   const handleArticleUpdate = (updated) => {
     setLocalArticle((prev) => ({ ...prev, ...updated }));
@@ -38,110 +89,116 @@ export default function ArticleCard({ article, currentUser, onArticleUpdate, onB
   };
 
   const open = () => setIsModalOpen(true);
+  const interactive = {
+    role: 'button',
+    tabIndex: 0,
+    onClick: open,
+    onKeyDown: (e) => {
+      if (e.target !== e.currentTarget) return;
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        open();
+      }
+    },
+    'aria-label': localArticle.title,
+  };
 
-  return (
-    <>
-      <article
-        role="button"
-        tabIndex={0}
-        onClick={open}
-        onKeyDown={(e) => {
-          if (e.target !== e.currentTarget) return;
-          if (e.key === 'Enter' || e.key === ' ') {
-            e.preventDefault();
-            open();
-          }
-        }}
-        aria-label={localArticle.title}
-        className="group card overflow-hidden flex flex-col h-full cursor-pointer transition-all duration-200 hover:shadow-lift hover:border-line-strong focus-visible:ring-2 focus-visible:ring-brand/70"
-      >
-        {/* Media */}
-        <div className="relative h-44 overflow-hidden bg-elevated">
-          {imageUrl ? (
-            <img
-              src={imageUrl}
-              alt=""
-              loading="lazy"
-              referrerPolicy="no-referrer"
-              onError={() => setImgFailed(true)}
-              className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-[1.02]"
-            />
-          ) : (
-            <div className={`h-full w-full ${tintFor(source)} flex items-center justify-center`}>
-              <span className="h-14 w-14 rounded-2xl bg-surface border border-line shadow-sm flex items-center justify-center text-lg font-bold text-brand">
-                {getInitials(source)}
-              </span>
+  const image = (large) =>
+    imageUrl ? (
+      <img
+        src={imageUrl}
+        alt=""
+        loading={variant === 'lead' ? 'eager' : 'lazy'}
+        referrerPolicy="no-referrer"
+        onError={() => setImgFailed(true)}
+        className="h-full w-full object-cover transition-transform duration-700 ease-out group-hover:scale-[1.03]"
+      />
+    ) : (
+      <Placeholder source={source} large={large} />
+    );
+
+  let body;
+  if (variant === 'lead') {
+    body = (
+      <article {...interactive} className="group cursor-pointer focus-visible:ring-2 focus-visible:ring-brand/70 rounded-xl">
+        <div className="relative aspect-[16/9] lg:aspect-[2/1] overflow-hidden rounded-xl bg-elevated">
+          {image(true)}
+          <span className="absolute left-4 top-4 rounded-md bg-fg px-2.5 py-1 text-[11px] font-semibold uppercase tracking-[0.12em] text-canvas">
+            Top story
+          </span>
+        </div>
+        <div className="pt-5">
+          {kicker && <p className="kicker mb-2">{kicker}</p>}
+          <h2 className="headline text-[28px] sm:text-[34px] leading-[1.12] font-semibold decoration-brand/40 decoration-2 underline-offset-4 group-hover:underline">
+            {localArticle.title}
+          </h2>
+          {description && <p className="mt-3 text-[15px] leading-relaxed text-muted line-clamp-3 max-w-2xl">{description}</p>}
+          <div className="mt-4 flex items-center justify-between gap-4">
+            <Byline source={source} sourceLogo={sourceLogo} date={date} />
+            <div className="flex items-center gap-3">
+              <Stats article={localArticle} net={net} />
+              <BookmarkButton articleId={localArticle.id} onBookmarkChange={onBookmarkChange} />
             </div>
-          )}
-
+          </div>
+        </div>
+      </article>
+    );
+  } else if (variant === 'compact') {
+    body = (
+      <article
+        {...interactive}
+        className="group flex gap-4 py-4 cursor-pointer focus-visible:ring-2 focus-visible:ring-brand/70 rounded-lg"
+      >
+        <div className="min-w-0 flex-1">
+          {kicker && <p className="kicker mb-1.5">{kicker}</p>}
+          <h3 className="headline text-[17px] leading-snug font-semibold line-clamp-3 decoration-brand/40 underline-offset-4 group-hover:underline">
+            {localArticle.title}
+          </h3>
+          <Byline source={source} sourceLogo={sourceLogo} date={date} className="mt-2" />
+        </div>
+        <div className="relative h-[76px] w-[104px] flex-shrink-0 overflow-hidden rounded-lg bg-elevated">{image(false)}</div>
+      </article>
+    );
+  } else {
+    body = (
+      <article
+        {...interactive}
+        className="group card overflow-hidden flex flex-col h-full cursor-pointer transition-colors duration-200 hover:border-line-strong focus-visible:ring-2 focus-visible:ring-brand/70"
+      >
+        <div className="relative aspect-[16/9] overflow-hidden bg-elevated border-b border-line">
+          {image(false)}
           <a
             href={getArticleUrl(localArticle) || undefined}
             target="_blank"
             rel="noopener noreferrer"
             onClick={(e) => e.stopPropagation()}
             aria-label="Open original article in a new tab"
-            className="absolute top-3 right-3 inline-flex items-center gap-1.5 rounded-lg bg-surface/95 px-2.5 py-1.5 text-xs font-semibold text-fg border border-line shadow-sm transition-all hover:bg-brand hover:border-brand hover:text-white sm:opacity-0 sm:translate-y-1 sm:group-hover:opacity-100 sm:group-hover:translate-y-0 sm:group-focus-within:opacity-100 sm:group-focus-within:translate-y-0"
+            className="absolute top-3 right-3 inline-flex items-center gap-1 rounded-md bg-surface px-2 py-1 text-xs font-semibold text-fg shadow-sm transition-all hover:bg-brand hover:text-white sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100"
           >
-            Read <ArrowUpRight size={14} />
+            Read <ArrowUpRight size={13} />
           </a>
         </div>
 
-        {/* Body */}
-        <div className="p-4 flex flex-col flex-1">
-          <div className="flex items-center gap-2 mb-2.5 min-w-0">
-            {sourceLogo ? (
-              <img
-                src={sourceLogo}
-                alt=""
-                referrerPolicy="no-referrer"
-                className="h-4 w-4 rounded-sm bg-white flex-shrink-0"
-                onError={(e) => (e.currentTarget.style.display = 'none')}
-              />
-            ) : null}
-            <span className="text-xs font-semibold text-muted truncate">{source}</span>
-            {date && (
-              <>
-                <span className="text-subtle">·</span>
-                <span className="text-xs text-subtle whitespace-nowrap">{timeAgo(date)}</span>
-              </>
-            )}
-          </div>
-
-          <h3 className="text-[15px] font-semibold leading-snug text-fg line-clamp-2 mb-2 group-hover:text-brand transition-colors">
+        <div className="p-4 sm:p-5 flex flex-col flex-1">
+          {kicker && <p className="kicker mb-2">{kicker}</p>}
+          <h3 className="headline text-[19px] leading-[1.25] font-semibold line-clamp-3 mb-2 decoration-brand/40 underline-offset-4 group-hover:underline">
             {localArticle.title}
           </h3>
+          <p className="text-sm text-muted leading-relaxed line-clamp-2 flex-1">{description}</p>
 
-          <p className="text-sm text-muted leading-relaxed line-clamp-2 flex-1">
-            {localArticle.description || localArticle.summary}
-          </p>
-
-          <div className="flex items-center justify-between mt-4 pt-3 border-t border-line/70">
-            <div className="flex items-center gap-1 text-xs text-muted">
-              <span
-                className={`inline-flex items-center gap-1 rounded-md px-2 py-1 ${
-                  net > 0 ? 'text-brand bg-brand-tint' : 'bg-elevated'
-                }`}
-                title={`${localArticle.upvotes || 0} upvotes · ${localArticle.downvotes || 0} downvotes`}
-              >
-                <ArrowBigUp size={14} />
-                {compactNumber(net)}
-              </span>
-              <span className="inline-flex items-center gap-1 rounded-md px-2 py-1 bg-elevated" title="Comments">
-                <MessageSquare size={13} />
-                {compactNumber(localArticle.comment_count)}
-              </span>
-              {localArticle.readingTime > 1 && (
-                <span className="hidden xl:inline-flex items-center gap-1 px-1.5 py-1" title="Reading time">
-                  <Clock size={12} />
-                  {localArticle.readingTime}m
-                </span>
-              )}
-            </div>
+          <Byline source={source} sourceLogo={sourceLogo} date={date} className="mt-4" />
+          <div className="flex items-center justify-between mt-3 pt-3 border-t border-line">
+            <Stats article={localArticle} net={net} />
             <BookmarkButton articleId={localArticle.id} onBookmarkChange={onBookmarkChange} />
           </div>
         </div>
       </article>
+    );
+  }
 
+  return (
+    <>
+      {body}
       <ArticleModal
         article={localArticle}
         currentUser={currentUser}

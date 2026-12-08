@@ -167,7 +167,7 @@ function SourcePanel({ onSourcesChange, selectedSources, isOpen, onToggle }) {
       >
         <div className="p-4 border-b border-line flex-shrink-0">
           <div className="flex items-center justify-between mb-3">
-            <h2 className="text-sm font-bold uppercase tracking-wider text-muted">My sources</h2>
+            <h2 className="dateline text-fg">My sources</h2>
             <button onClick={onToggle} className="icon-btn h-8 w-8" aria-label="Close sources panel">
               <X size={18} />
             </button>

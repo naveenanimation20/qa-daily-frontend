@@ -209,7 +209,7 @@ export default function Profile({ onBack, onLogout, onProfileUpdate }) {
               <div className="card p-6">
                 <ProfilePictureUpload currentUser={user} onProfileUpdate={applyUser} />
                 <div className="text-center border-t border-line mt-6 pt-5">
-                  <h2 className="text-lg font-bold text-fg">{user?.name}</h2>
+                  <h2 className="headline text-2xl font-semibold">{user?.name}</h2>
                   <p className="text-sm text-muted truncate">{user?.email}</p>
                   {(user?.title || user?.company) && (
                     <p className="text-sm text-brand-soft mt-2">{[user.title, user.company].filter(Boolean).join(' · ')}</p>

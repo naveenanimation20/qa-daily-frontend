@@ -129,7 +129,7 @@ export default function Sources({ onBack, onSourceSelect }) {
               >
                 <SourceLogo src={source.logo} name={source.name} />
                 <div className="flex-1 min-w-0">
-                  <h3 className="font-semibold text-fg truncate group-hover:text-brand-soft transition-colors">
+                  <h3 className="headline text-lg font-semibold truncate group-hover:text-brand-soft transition-colors">
                     {source.name}
                   </h3>
                   <div className="flex items-center gap-3 mt-1 text-xs text-muted">

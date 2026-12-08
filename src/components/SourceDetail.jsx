@@ -238,7 +238,7 @@ export default function SourceDetail({ sourceName, onBack, currentUser, onArticl
             )}
 
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-5">
-              <h2 className="text-lg font-bold text-fg">All articles</h2>
+              <h2 className="headline text-2xl font-semibold">All articles</h2>
               <div role="tablist" className="flex gap-1 p-1 rounded-xl bg-canvas border border-line self-start">
                 {[
                   { id: 'recent', label: 'Recent' },

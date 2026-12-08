@@ -6,11 +6,15 @@ import useClickOutside from '../hooks/useClickOutside';
 
 export function Logo({ compact = false }) {
   return (
-    <div className="flex items-center gap-2.5 flex-shrink-0 select-none">
-      <div className="h-8 w-8 rounded-lg bg-brand flex items-center justify-center">
-        <span className="text-white font-extrabold text-sm tracking-tight">QD</span>
-      </div>
-      {!compact && <span className="text-lg font-bold tracking-tight text-fg hidden sm:inline">QA Daily</span>}
+    <div className="flex items-center gap-2 flex-shrink-0 select-none" aria-label="QA Daily">
+      <span className="flex h-8 w-8 items-center justify-center rounded-md bg-fg font-display text-lg font-bold leading-none text-canvas">
+        Q
+      </span>
+      {!compact && (
+        <span className="hidden sm:inline font-display text-[22px] font-semibold tracking-tight text-fg">
+          QA <span className="italic font-medium text-brand">Daily</span>
+        </span>
+      )}
     </div>
   );
 }
@@ -73,7 +77,7 @@ export default function Header({
   const profileImage = user?.profile_image || user?.avatar || null;
 
   return (
-    <header className="sticky top-0 z-40 bg-surface/90 backdrop-blur-xl border-b border-line">
+    <header className="sticky top-0 z-40 bg-canvas/90 backdrop-blur-md border-b border-line">
       <div className="px-4 sm:px-6 lg:px-8 h-16 flex items-center gap-3 sm:gap-4">
         {onToggleSourcePanel && (
           <button
@@ -105,7 +109,7 @@ export default function Header({
             }}
             placeholder="Search articles…"
             aria-label="Search articles"
-            className="w-full h-10 pl-10 pr-10 rounded-xl bg-surface border border-line text-sm text-fg placeholder-subtle focus:outline-none focus:border-brand focus:ring-2 focus:ring-brand/20 transition-colors [&::-webkit-search-cancel-button]:hidden"
+            className="w-full h-10 pl-10 pr-10 rounded-lg bg-surface border border-line text-sm text-fg placeholder-subtle focus:outline-none focus:border-brand focus:ring-2 focus:ring-brand/20 transition-colors [&::-webkit-search-cancel-button]:hidden"
           />
           {searchValue ? (
             <button
@@ -125,9 +129,29 @@ export default function Header({
           )}
         </div>
 
-        <ThemeToggle className="flex-shrink-0" />
+        <nav className="flex items-center gap-1 flex-shrink-0" aria-label="Main">
+          <button
+            onClick={onSourcesClick}
+            className="icon-btn md:w-auto md:px-3 md:gap-2 text-sm font-medium"
+            aria-label="Browse sources"
+            title="Browse sources"
+          >
+            <Layers size={18} />
+            <span className="hidden md:inline">Sources</span>
+          </button>
+          <button
+            onClick={onBookmarksClick}
+            className="icon-btn hidden sm:inline-flex md:w-auto md:px-3 md:gap-2 text-sm font-medium"
+            aria-label="Bookmarks"
+            title="Bookmarks"
+          >
+            <Bookmark size={18} />
+            <span className="hidden lg:inline">Bookmarks</span>
+          </button>
+          <ThemeToggle />
+        </nav>
 
-        <button onClick={onSubmitClick} className="btn-primary hidden md:inline-flex h-10">
+        <button onClick={onSubmitClick} className="btn-primary hidden md:inline-flex h-10 rounded-lg">
           <Plus size={16} />
           Submit
         </button>

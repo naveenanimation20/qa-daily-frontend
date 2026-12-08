@@ -22,7 +22,7 @@ function apply() {
   root.classList.toggle('dark', resolved === 'dark');
   document
     .querySelector('meta[name="theme-color"]')
-    ?.setAttribute('content', resolved === 'dark' ? '#0B1120' : '#FFFFFF');
+    ?.setAttribute('content', resolved === 'dark' ? '#0F1012' : '#F8F7F3');
   listeners.forEach((fn) => fn());
 }
 
