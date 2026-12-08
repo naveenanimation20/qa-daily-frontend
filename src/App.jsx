@@ -5,7 +5,6 @@ import FilterBar from './components/FilterBar';
 import ArticleCard from './components/ArticleCard';
 import ArticleCardSkeleton from './components/ArticleCardSkeleton';
 import Loading from './components/Loading';
-import Login from './components/login';
 import SubmitArticle from './components/SubmitArticle';
 import Profile from './components/Profile';
 import Bookmarks from './components/Bookmarks';
@@ -24,6 +23,8 @@ import { deduplicateArticles } from './utils/deduplicationUtils';
 import bookmarkStore from './utils/bookmarkStore';
 import toast from './utils/toast';
 import { CATEGORIES } from './utils/constants';
+import AuthDialog from './components/AuthDialog';
+import { AUTH_REQUIRED_EVENT, requireAuth, runPendingAction, clearPendingAction } from './utils/authPrompt';
 
 const PAGE_SIZE = 30;
 const DEDUPE = { byUrl: true, byNormalizedUrl: true, byTitle: false };
@@ -90,6 +91,7 @@ function App() {
   const [total, setTotal] = useState(null);
 
   const [showSubmitModal, setShowSubmitModal] = useState(false);
+  const [authDialog, setAuthDialog] = useState(null); // { reason, signup } while open
   const [showSourcePanel, setShowSourcePanel] = useState(isDesktop);
 
   // Each filter change bumps the generation so late responses from older
@@ -123,6 +125,9 @@ function App() {
   const handleLogin = useCallback((userData) => {
     setUser(userData);
     setRoute(null);
+    setPreferencesLoaded(false);
+    setAuthDialog(null);
+    runPendingAction();
     if (window.location.pathname !== '/' || window.location.search) {
       window.history.replaceState({}, document.title, '/');
     }
@@ -138,9 +143,30 @@ function App() {
     return () => window.removeEventListener(AUTH_EXPIRED_EVENT, onExpired);
   }, [handleLogout]);
 
+  // Guests browse freely; actions that need an account open the sign-in dialog.
+  useEffect(() => {
+    const onRequired = (e) => setAuthDialog({ reason: e.detail?.reason || 'default', signup: true });
+    window.addEventListener(AUTH_REQUIRED_EVENT, onRequired);
+    return () => window.removeEventListener(AUTH_REQUIRED_EVENT, onRequired);
+  }, []);
+  const openAuth = (signup) => {
+    clearPendingAction();
+    setAuthDialog({ reason: 'default', signup });
+  };
+  const closeAuth = () => {
+    clearPendingAction();
+    setAuthDialog(null);
+  };
+
   // ---------- Preferences ----------
   useEffect(() => {
-    if (!user || preferencesLoaded) return;
+    if (preferencesLoaded) return undefined;
+    if (!user) {
+      // Guests see every source.
+      setSelectedSourceIds([]);
+      setPreferencesLoaded(true);
+      return undefined;
+    }
     let cancelled = false;
     api
       .getUserPreferences()
@@ -198,7 +224,7 @@ function App() {
 
   // Reset + fetch page 1 whenever filters change
   useEffect(() => {
-    if (!user || !preferencesLoaded) return;
+    if (!preferencesLoaded) return;
     const generation = ++generationRef.current;
     setHasMore(true);
     setPage(1);
@@ -291,10 +317,6 @@ function App() {
     content = <Terms onBack={() => setLegalPage(null)} />;
   } else if (legalPage === 'privacy') {
     content = <Privacy onBack={() => setLegalPage(null)} />;
-  } else if (!user) {
-    content = (
-      <Login onLogin={handleLogin} onShowTerms={() => setLegalPage('terms')} onShowPrivacy={() => setLegalPage('privacy')} />
-    );
   } else if (view === 'sourceDetail' && detailSource) {
     content = (
       <SourceDetail
@@ -320,9 +342,9 @@ function App() {
     );
   } else if (view === 'bookmarks') {
     content = <Bookmarks onBack={backToFeed} currentUser={user} />;
-  } else if (view === 'profile') {
+  } else if (view === 'profile' && user) {
     content = <Profile onBack={backToFeed} onLogout={handleLogout} onProfileUpdate={handleProfileUpdate} />;
-  } else if (!preferencesLoaded) {
+  } else if (!preferencesLoaded && articles.length === 0) {
     content = <Loading label="Loading your feed…" />;
   } else {
     const categoryName = CATEGORIES.find((c) => c.id === selectedCategory)?.name;
@@ -332,12 +354,14 @@ function App() {
 
     content = (
       <div className="flex min-h-screen">
-        <SourcePanel
-          isOpen={showSourcePanel}
-          onToggle={handleSourcePanelToggle}
-          selectedSources={selectedSourceIds}
-          onSourcesChange={handleSourcesChange}
-        />
+        {user && (
+          <SourcePanel
+            isOpen={showSourcePanel}
+            onToggle={handleSourcePanelToggle}
+            selectedSources={selectedSourceIds}
+            onSourcesChange={handleSourcesChange}
+          />
+        )}
 
         <div className="flex-1 min-w-0">
           <Header
@@ -345,12 +369,14 @@ function App() {
             onLogout={handleLogout}
             onSearch={handleSearch}
             searchQuery={searchQuery}
-            onSubmitClick={() => setShowSubmitModal(true)}
+            onSubmitClick={() => requireAuth('submit', () => setShowSubmitModal(true)) && setShowSubmitModal(true)}
             onProfileClick={() => navigate('profile')}
-            onBookmarksClick={() => navigate('bookmarks')}
+            onBookmarksClick={() => requireAuth('bookmarks', () => navigate('bookmarks')) && navigate('bookmarks')}
             onSourcesClick={() => navigate('sources')}
-            onToggleSourcePanel={handleSourcePanelToggle}
+            onToggleSourcePanel={user ? handleSourcePanelToggle : undefined}
             sourcePanelOpen={showSourcePanel}
+            onSignIn={() => openAuth(false)}
+            onSignUp={() => openAuth(true)}
           />
 
           <main className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-10 pt-6 sm:pt-8 pb-10">
@@ -462,6 +488,27 @@ function App() {
                           </div>
                         </aside>
                       </section>
+                      {!user && (
+                        <section className="mt-12 rounded-xl border border-line bg-surface px-6 py-7 sm:px-10 sm:py-8 flex flex-col md:flex-row md:items-center gap-5 md:gap-10">
+                          <div className="flex-1">
+                            <p className="kicker mb-2">Free for testers</p>
+                            <h2 className="headline text-2xl sm:text-[28px] font-semibold leading-tight">
+                              The best QA writing from 30+ blogs, every morning.
+                            </h2>
+                            <p className="mt-2 text-sm text-muted max-w-xl">
+                              Create an account to read stories, save a reading list, vote and pick the sources you follow.
+                            </p>
+                          </div>
+                          <div className="flex gap-3 flex-shrink-0">
+                            <button onClick={() => openAuth(true)} className="btn-primary px-5">
+                              Create free account
+                            </button>
+                            <button onClick={() => openAuth(false)} className="btn-secondary px-5">
+                              Sign in
+                            </button>
+                          </div>
+                        </section>
+                      )}
                       <h2 className="section-title mt-14 mb-6">More stories</h2>
                     </>
                   )}
@@ -517,6 +564,21 @@ function App() {
   return (
     <div className="min-h-screen bg-canvas">
       {content}
+      <AuthDialog
+        open={Boolean(authDialog)}
+        reason={authDialog?.reason}
+        signup={authDialog?.signup ?? true}
+        onClose={closeAuth}
+        onLogin={handleLogin}
+        onShowTerms={() => {
+          closeAuth();
+          setLegalPage('terms');
+        }}
+        onShowPrivacy={() => {
+          closeAuth();
+          setLegalPage('privacy');
+        }}
+      />
       <Toaster />
     </div>
   );

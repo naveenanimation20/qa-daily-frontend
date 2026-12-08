@@ -13,9 +13,11 @@ function isInAppBrowser() {
   return /FBAN|FBAV|Instagram|LinkedInApp|Twitter|; wv\)/i.test(ua);
 }
 
-export default function Login({ onLogin, onShowTerms, onShowPrivacy }) {
+// `embedded` renders just the form (for the sign-in dialog) instead of the
+// full-page layout. `initialSignup` opens on the Sign up tab.
+export default function Login({ onLogin, onShowTerms, onShowPrivacy, embedded = false, initialSignup = false, heading }) {
   const [showForgotPassword, setShowForgotPassword] = useState(false);
-  const [isSignup, setIsSignup] = useState(false);
+  const [isSignup, setIsSignup] = useState(initialSignup);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState('');
   const [successMessage, setSuccessMessage] = useState('');
@@ -169,16 +171,15 @@ export default function Login({ onLogin, onShowTerms, onShowPrivacy }) {
     cleanupRef.current = cleanup;
   };
 
-  return (
-    <AuthLayout
-      subtitle="Your daily dose of QA & testing articles"
-      footer={
-        <button onClick={() => switchMode(!isSignup)} className="text-sm text-muted hover:text-fg transition-colors">
-          {isSignup ? 'Already have an account? ' : 'New to QA Daily? '}
-          <span className="font-semibold text-brand-soft">{isSignup ? 'Sign in' : 'Create an account'}</span>
-        </button>
-      }
-    >
+  const footer = (
+    <button onClick={() => switchMode(!isSignup)} className="text-sm text-muted hover:text-fg transition-colors">
+      {isSignup ? 'Already have an account? ' : 'New to QA Daily? '}
+      <span className="font-semibold text-brand-soft">{isSignup ? 'Sign in' : 'Create an account'}</span>
+    </button>
+  );
+
+  const form = (
+    <>
       {isInAppBrowser() && (
         <div className="mb-5 rounded-xl border border-amber-200 bg-amber-50 p-3.5 text-sm">
           <p className="font-semibold text-amber-800 mb-1">Opened from a social app?</p>
@@ -332,6 +333,22 @@ export default function Login({ onLogin, onShowTerms, onShowPrivacy }) {
       </p>
 
       <ForgotPassword isOpen={showForgotPassword} onClose={() => setShowForgotPassword(false)} />
+    </>
+  );
+
+  if (embedded) {
+    return (
+      <div>
+        {heading}
+        {form}
+        <div className="text-center mt-5">{footer}</div>
+      </div>
+    );
+  }
+
+  return (
+    <AuthLayout subtitle="Your daily dose of QA & testing articles" footer={footer}>
+      {form}
     </AuthLayout>
   );
 }

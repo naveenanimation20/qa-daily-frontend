@@ -4,6 +4,7 @@ import BookmarkButton from './BookmarkButton';
 import ArticleModal from './ArticleModal';
 import { getInitials, getArticleDate, getArticleUrl, getSourceName, timeAgo, compactNumber } from '../utils/format';
 import { CATEGORIES } from '../utils/constants';
+import { requireAuth } from '../utils/authPrompt';
 
 const CATEGORY_NAMES = Object.fromEntries(CATEGORIES.map((c) => [c.id, c.name]));
 const categoryLabel = (id) => (id ? CATEGORY_NAMES[id] || id.replace(/-/g, ' ') : null);
@@ -88,7 +89,10 @@ export default function ArticleCard({ article, currentUser, onArticleUpdate, onB
     onArticleUpdate?.(updated);
   };
 
-  const open = () => setIsModalOpen(true);
+  // Guests see the feed; opening a story asks them to sign in first.
+  const open = () => {
+    if (requireAuth('read', () => setIsModalOpen(true))) setIsModalOpen(true);
+  };
   const interactive = {
     role: 'button',
     tabIndex: 0,
@@ -171,7 +175,10 @@ export default function ArticleCard({ article, currentUser, onArticleUpdate, onB
             href={getArticleUrl(localArticle) || undefined}
             target="_blank"
             rel="noopener noreferrer"
-            onClick={(e) => e.stopPropagation()}
+            onClick={(e) => {
+              e.stopPropagation();
+              if (!requireAuth('read')) e.preventDefault();
+            }}
             aria-label="Open original article in a new tab"
             className="absolute top-3 right-3 inline-flex items-center gap-1 rounded-md bg-surface px-2 py-1 text-xs font-semibold text-fg shadow-sm transition-all hover:bg-brand hover:text-white sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100"
           >

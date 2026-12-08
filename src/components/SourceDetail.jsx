@@ -8,6 +8,7 @@ import SourceLogo from './ui/SourceLogo';
 import EmptyState from './ui/EmptyState';
 import Spinner from './ui/Spinner';
 import toast from '../utils/toast';
+import { requireAuth } from '../utils/authPrompt';
 import { compactNumber, formatDate, getArticleDate, getArticleUrl } from '../utils/format';
 
 const score = (a) => (a.upvotes || 0) - (a.downvotes || 0);
@@ -61,7 +62,7 @@ export default function SourceDetail({ sourceName, onBack, currentUser, onArticl
   }, [sourceName, currentUser]);
 
   const handleFollowToggle = async () => {
-    if (!source?.id || actionLoading) return;
+    if (!source?.id || actionLoading || !requireAuth('follow')) return;
     setActionLoading('follow');
     try {
       if (isFollowing) {
@@ -85,7 +86,7 @@ export default function SourceDetail({ sourceName, onBack, currentUser, onArticl
   };
 
   const handleBlockToggle = async () => {
-    if (!source?.id || actionLoading) return;
+    if (!source?.id || actionLoading || !requireAuth('follow')) return;
     if (!isBlocked && !window.confirm(`Block ${source.name}? You won't see articles from this source.`)) return;
     setActionLoading('block');
     try {
@@ -158,7 +159,7 @@ export default function SourceDetail({ sourceName, onBack, currentUser, onArticl
             <>
               <button
                 onClick={handleFollowToggle}
-                disabled={!!actionLoading || !currentUser}
+                disabled={!!actionLoading}
                 aria-pressed={isFollowing}
                 className={`${isFollowing ? 'btn-primary' : 'btn-secondary'} px-3 py-2`}
                 title={isFollowing ? 'Unfollow this source' : 'Follow this source'}
@@ -168,7 +169,7 @@ export default function SourceDetail({ sourceName, onBack, currentUser, onArticl
               </button>
               <button
                 onClick={handleBlockToggle}
-                disabled={!!actionLoading || !currentUser}
+                disabled={!!actionLoading}
                 aria-pressed={isBlocked}
                 className={`px-3 py-2 ${
                   isBlocked
@@ -298,6 +299,7 @@ function HighlightList({ title, icon: Icon, items, metric }) {
               href={getArticleUrl(a) || undefined}
               target="_blank"
               rel="noopener noreferrer"
+              onClick={(e) => !requireAuth('read') && e.preventDefault()}
               className="group flex items-start gap-3 rounded-lg p-2 -mx-2 hover:bg-raised transition-colors"
             >
               <span className="text-xs font-bold text-subtle w-4 pt-0.5 tabular-nums">{i + 1}</span>

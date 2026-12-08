@@ -2,6 +2,7 @@ import { useEffect, useState, useSyncExternalStore } from 'react';
 import { Bookmark } from 'lucide-react';
 import bookmarkStore from '../utils/bookmarkStore';
 import toast from '../utils/toast';
+import { requireAuth } from '../utils/authPrompt';
 
 export default function BookmarkButton({ articleId, onBookmarkChange, variant = 'icon' }) {
   const isBookmarked = useSyncExternalStore(bookmarkStore.subscribe, () => bookmarkStore.has(articleId));
@@ -14,7 +15,7 @@ export default function BookmarkButton({ articleId, onBookmarkChange, variant = 
   const toggle = async (e) => {
     e.preventDefault();
     e.stopPropagation();
-    if (busy) return;
+    if (busy || !requireAuth('bookmark')) return;
     setBusy(true);
     try {
       const now = await bookmarkStore.toggle(articleId);
