@@ -1,12 +1,13 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ArrowUpRight, X, ArrowBigUp, ArrowBigDown, MessageSquare, Link2, Check, Calendar } from 'lucide-react';
+import useArticleActions from '../hooks/useArticleActions';
+import { articlePath } from '../utils/articlePath';
 import Modal from './ui/Modal';
 import Avatar from './ui/Avatar';
 import CommentSection from './CommentSection';
 import BookmarkButton from './BookmarkButton';
 import ProfileHoverCard from './ProfileHoverCard';
 import api from '../services/api';
-import toast from '../utils/toast';
 import { formatDate, getArticleDate, getArticleUrl, getSourceName } from '../utils/format';
 
 const SHARE_TARGETS = [
@@ -36,40 +37,54 @@ const SHARE_TARGETS = [
   },
 ];
 
-const normalizeVote = (v) => (v === 'upvote' ? 'up' : v === 'downvote' ? 'down' : v || null);
+// While the dialog is open the address bar shows the story's own URL, so it
+// can be copied or shared, and Back closes the dialog. Returns the function
+// the dialog's own close controls should call.
+function useArticleUrl(article, isOpen, onClose) {
+  const pushedRef = useRef(false);
+  useEffect(() => {
+    if (!isOpen || !article?.id) return undefined;
+    const path = articlePath(article);
+    if (window.location.pathname === path) return undefined;
+    const previous = window.location.pathname + window.location.search + window.location.hash;
+    window.history.pushState({ qaModal: article.id }, '', path);
+    pushedRef.current = true;
+    const onPop = () => {
+      pushedRef.current = false;
+      onClose?.();
+    };
+    window.addEventListener('popstate', onPop);
+    return () => {
+      window.removeEventListener('popstate', onPop);
+      // Closed some other way (or unmounted): put the address back without
+      // touching history, which keeps this safe to run twice.
+      if (pushedRef.current && window.history.state?.qaModal === article.id) {
+        window.history.replaceState(null, '', previous);
+      }
+      pushedRef.current = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [article?.id, isOpen]);
+
+  return () => {
+    if (pushedRef.current && window.history.state?.qaModal === article?.id) window.history.back();
+    else onClose?.();
+  };
+}
 
 export default function ArticleModal({ article, currentUser, isOpen, onClose, onArticleUpdate }) {
-  const [copied, setCopied] = useState(false);
-  const [userVote, setUserVote] = useState(normalizeVote(article?.userVote));
-  const [upvotes, setUpvotes] = useState(article?.upvotes || 0);
-  const [downvotes, setDownvotes] = useState(article?.downvotes || 0);
-  const [commentCount, setCommentCount] = useState(article?.comment_count || 0);
-  const [isVoting, setIsVoting] = useState(false);
-  const [shareUrl, setShareUrl] = useState(null);
   const [imgFailed, setImgFailed] = useState(false);
+  const actions = useArticleActions(article, { currentUser, onArticleUpdate });
+  const { userVote, upvotes, downvotes, commentCount, isVoting, copied } = actions;
+  const requestClose = useArticleUrl(article, isOpen, onClose);
 
   useEffect(() => {
-    setUpvotes(article?.upvotes || 0);
-    setDownvotes(article?.downvotes || 0);
-    setCommentCount(article?.comment_count || 0);
-    setUserVote(normalizeVote(article?.userVote));
     setImgFailed(false);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [article?.id]);
 
   useEffect(() => {
-    if (!article?.id || !isOpen) return undefined;
-    let cancelled = false;
-    api
-      .getArticleShareUrl(article.id)
-      .then((data) => {
-        if (!cancelled) setShareUrl(data.qaShareUrl || data.shareUrl || data.shareUrls?.copy || null);
-      })
-      .catch(() => {});
+    if (!article?.id || !isOpen) return;
     api.trackArticleView(article.id, document.referrer || null);
-    return () => {
-      cancelled = true;
-    };
   }, [article?.id, isOpen]);
 
   if (!isOpen || !article) return null;
@@ -80,108 +95,29 @@ export default function ArticleModal({ article, currentUser, isOpen, onClose, on
   const authorImage = article.author_profile_image || article.submitter_profile_image || null;
   const authorId = article.author_id || article.submitter_id;
   const image = !imgFailed && (article.image_url || article.image);
-  const linkToShare = shareUrl || articleUrl;
   const date = getArticleDate(article);
+  const handleShare = actions.share;
+  const handleCopyLink = actions.copyLink;
+  const handleCommentCountChange = actions.changeCommentCount;
 
-  const pushUpdate = (patch) =>
-    onArticleUpdate?.({ ...article, upvotes, downvotes, comment_count: commentCount, ...patch });
-
-  const handleVote = async (voteType) => {
-    if (isVoting) return;
-    if (!currentUser) {
-      toast.info('Log in to vote on articles');
-      return;
-    }
-    setIsVoting(true);
-
-    const prev = { userVote, upvotes, downvotes };
-    let nextUp = upvotes;
-    let nextDown = downvotes;
-    if (userVote === 'up') nextUp -= 1;
-    if (userVote === 'down') nextDown -= 1;
-    const nextVote = userVote === voteType ? null : voteType;
-    if (nextVote === 'up') nextUp += 1;
-    if (nextVote === 'down') nextDown += 1;
-
-    setUserVote(nextVote);
-    setUpvotes(Math.max(0, nextUp));
-    setDownvotes(Math.max(0, nextDown));
-
-    try {
-      const data = await api.voteOnArticle(article.id, nextVote);
-      const up = data?.upvotes ?? nextUp;
-      const down = data?.downvotes ?? nextDown;
-      setUpvotes(up);
-      setDownvotes(down);
-      pushUpdate({ upvotes: up, downvotes: down, userVote: nextVote });
-    } catch (error) {
-      setUserVote(prev.userVote);
-      setUpvotes(prev.upvotes);
-      setDownvotes(prev.downvotes);
-      toast.error('Failed to save vote. Please try again.');
-    } finally {
-      setIsVoting(false);
-    }
-  };
-
-  const handleCommentCountChange = (next) => {
-    const value = typeof next === 'function' ? next(commentCount) : next;
-    const safe = Math.max(0, value);
-    setCommentCount(safe);
-    pushUpdate({ comment_count: safe });
-  };
-
-  const handleShare = (platform) => {
-    const url = encodeURIComponent(linkToShare);
-    const title = encodeURIComponent(article.title || '');
-    const targets = {
-      twitter: `https://twitter.com/intent/tweet?url=${url}&text=${title}`,
-      facebook: `https://www.facebook.com/sharer/sharer.php?u=${url}`,
-      linkedin: `https://www.linkedin.com/sharing/share-offsite/?url=${url}`,
-      whatsapp: `https://wa.me/?text=${title}%20${url}`,
-    };
-    window.open(targets[platform], '_blank', 'noopener,noreferrer,width=600,height=520');
-  };
-
-  const handleCopyLink = async () => {
-    try {
-      await navigator.clipboard.writeText(linkToShare);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 2000);
-    } catch {
-      toast.error('Could not copy link');
-    }
-  };
-
-  const voteBtn = (type) => {
-    const active = userVote === type;
-    const Icon = type === 'up' ? ArrowBigUp : ArrowBigDown;
-    const activeCls =
-      type === 'up'
-        ? 'bg-emerald-50 text-emerald-600 border-emerald-200'
-        : 'bg-red-50 text-red-600 border-red-200';
-    return (
-      <button
-        onClick={() => handleVote(type)}
-        disabled={isVoting}
-        aria-pressed={active}
-        aria-label={type === 'up' ? 'Upvote' : 'Downvote'}
-        className={`btn border px-3.5 ${active ? activeCls : 'bg-elevated border-line text-muted hover:text-fg hover:bg-raised'}`}
-      >
-        <Icon size={18} fill={active ? 'currentColor' : 'none'} />
-        <span className="tabular-nums">{type === 'up' ? upvotes : downvotes}</span>
-      </button>
-    );
-  };
+  const voteBtn = (type) => (
+    <VoteButton
+      type={type}
+      active={userVote === type}
+      count={type === 'up' ? upvotes : downvotes}
+      disabled={isVoting}
+      onClick={() => actions.vote(type)}
+    />
+  );
 
   return (
-    <Modal open={isOpen} onClose={onClose} hideHeader maxWidth="max-w-5xl" bodyClassName="" labelledBy="article-modal-title">
+    <Modal open={isOpen} onClose={requestClose} hideHeader maxWidth="max-w-5xl" bodyClassName="" labelledBy="article-modal-title">
       <div className="flex flex-col lg:flex-row min-h-0 max-h-[92vh] sm:max-h-[90vh]">
         {/* Main column */}
         <div className="flex-1 min-w-0 overflow-y-auto">
           <div className="sticky top-0 z-10 flex items-center justify-between gap-3 px-5 sm:px-6 py-3 bg-surface/90 backdrop-blur border-b border-line">
             <span className="badge bg-brand-tint text-brand-soft truncate">{displaySource}</span>
-            <button onClick={onClose} className="icon-btn -mr-2" aria-label="Close">
+            <button onClick={requestClose} className="icon-btn -mr-2" aria-label="Close">
               <X size={20} />
             </button>
           </div>
@@ -278,7 +214,25 @@ export default function ArticleModal({ article, currentUser, isOpen, onClose, on
   );
 }
 
-function ShareRow({ onShare, onCopy, copied, vertical = false }) {
+export function VoteButton({ type, active, count, disabled, onClick }) {
+  const Icon = type === 'up' ? ArrowBigUp : ArrowBigDown;
+  const activeCls =
+    type === 'up' ? 'bg-emerald-50 text-emerald-600 border-emerald-200' : 'bg-red-50 text-red-600 border-red-200';
+  return (
+    <button
+      onClick={onClick}
+      disabled={disabled}
+      aria-pressed={active}
+      aria-label={type === 'up' ? 'Upvote' : 'Downvote'}
+      className={`btn border px-3.5 ${active ? activeCls : 'bg-elevated border-line text-muted hover:text-fg hover:bg-raised'}`}
+    >
+      <Icon size={18} fill={active ? 'currentColor' : 'none'} />
+      <span className="tabular-nums">{count}</span>
+    </button>
+  );
+}
+
+export function ShareRow({ onShare, onCopy, copied, vertical = false }) {
   return (
     <div className={vertical ? 'flex flex-col gap-1.5' : 'flex flex-wrap gap-2'}>
       <button

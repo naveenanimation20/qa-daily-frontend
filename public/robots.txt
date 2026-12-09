@@ -1,0 +1,7 @@
+User-agent: *
+Allow: /
+Disallow: /unsubscribe
+Disallow: /reset-password
+Disallow: /verify-email
+
+Sitemap: https://www.qadaily.dev/sitemap.xml

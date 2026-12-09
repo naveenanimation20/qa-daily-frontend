@@ -240,9 +240,18 @@ class ApiService {
     }
   }
 
+  async getRelatedArticles(id, limit = 6) {
+    const response = await fetch(`${API_BASE_URL}/api/articles/${id}/related?limit=${limit}`);
+    if (!response.ok) throw new Error(`HTTP error! status: ${response.status}`);
+    const data = await response.json();
+    return Array.isArray(data.articles) ? data.articles : [];
+  }
+
   async getArticleById(id) {
     try {
-      const response = await fetch(`${API_BASE_URL}/api/articles/${id}`);
+      let response = await fetch(`${API_BASE_URL}/api/articles/${id}`, { headers: this.authHeaders() });
+      // An expired token shouldn't hide a public story.
+      if (response.status === 401) response = await fetch(`${API_BASE_URL}/api/articles/${id}`);
       
       if (!response.ok) {
         throw new Error(`HTTP error! status: ${response.status}`);
