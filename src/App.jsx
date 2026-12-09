@@ -26,6 +26,8 @@ import { CATEGORIES } from './utils/constants';
 import AuthDialog from './components/AuthDialog';
 import Unsubscribe from './components/Unsubscribe';
 import { MorningBriefPromo } from './components/MorningBrief';
+import ArticlePage from './components/ArticlePage';
+import { articlePath, parseArticleId } from './utils/articlePath';
 import { AUTH_REQUIRED_EVENT, requireAuth, runPendingAction, clearPendingAction } from './utils/authPrompt';
 
 const PAGE_SIZE = 30;
@@ -63,6 +65,12 @@ function readStoredUser() {
   }
 }
 
+function takeSeededArticle() {
+  const seeded = typeof window !== 'undefined' ? window.__QA_ARTICLE__ : null;
+  if (seeded) delete window.__QA_ARTICLE__;
+  return seeded || null;
+}
+
 function getInitialRoute() {
   const path = window.location.pathname;
   if (path.includes('verify-email')) return 'verify-email';
@@ -78,7 +86,11 @@ function App() {
   );
 
   // Which screen is showing once logged in
-  const [view, setView] = useState('feed'); // feed | bookmarks | sources | sourceDetail | profile
+  const [view, setView] = useState(() => (parseArticleId(window.location.pathname) ? 'article' : 'feed')); // feed | article | bookmarks | sources | sourceDetail | profile
+  const [articleId, setArticleId] = useState(() => parseArticleId(window.location.pathname));
+  const [pageArticle, setPageArticle] = useState(takeSeededArticle);
+  const viewRef = useRef(view);
+  viewRef.current = view;
   const [profileTab, setProfileTab] = useState('profile');
   const [detailSource, setDetailSource] = useState(null);
   const [legalPage, setLegalPage] = useState(null); // terms | privacy
@@ -276,22 +288,69 @@ function App() {
   };
 
   // ---------- Handlers ----------
-  const handleSearch = useCallback((query) => setSearchQuery(query), []);
+  const handleSearch = useCallback((query) => {
+    setSearchQuery(query);
+    if (query && viewRef.current === 'article') {
+      window.history.pushState(null, '', '/');
+      setView('feed');
+    }
+  }, []);
   const handleCategoryChange = useCallback((category) => setSelectedCategory(category), []);
   const handleSourcesChange = useCallback((ids) => setSelectedSourceIds(ids.map(String)), []);
   const handleSourcePanelToggle = useCallback(() => setShowSourcePanel((v) => !v), []);
 
+  // Story pages live at /article/<id>-<slug>; every other view is at "/".
+  const leaveArticleUrl = () => {
+    if (parseArticleId(window.location.pathname)) window.history.pushState(null, '', '/');
+  };
   const navigate = (next) => {
     if (view === 'feed') feedScrollRef.current = window.scrollY;
+    leaveArticleUrl();
     setView(next);
     if (!isDesktop()) setShowSourcePanel(false);
     window.scrollTo({ top: 0 });
   };
   const backToFeed = () => {
+    leaveArticleUrl();
     setView('feed');
     setDetailSource(null);
     requestAnimationFrame(() => window.scrollTo({ top: feedScrollRef.current }));
   };
+  const openArticlePage = useCallback((article) => {
+    if (viewRef.current === 'feed') feedScrollRef.current = window.scrollY;
+    window.history.pushState({ qaPage: article.id }, '', articlePath(article));
+    setPageArticle(article);
+    setArticleId(String(article.id));
+    setView('article');
+    window.scrollTo({ top: 0 });
+  }, []);
+  const leaveArticlePage = useCallback(() => {
+    // Came here inside the app: Back returns to where the reader was.
+    if (window.history.state?.qaPage) {
+      window.history.back();
+      return;
+    }
+    window.history.pushState(null, '', '/');
+    setView('feed');
+    window.scrollTo({ top: 0 });
+  }, []);
+
+  // Back/forward between the front page and story pages.
+  useEffect(() => {
+    const onPop = () => {
+      const id = parseArticleId(window.location.pathname);
+      if (id) {
+        setArticleId(id);
+        setView('article');
+        window.scrollTo({ top: 0 });
+      } else if (viewRef.current === 'article') {
+        setView('feed');
+        requestAnimationFrame(() => window.scrollTo({ top: feedScrollRef.current }));
+      }
+    };
+    window.addEventListener('popstate', onPop);
+    return () => window.removeEventListener('popstate', onPop);
+  }, []);
 
   // "Manage" links in the Morning Brief email open Account → Email.
   useEffect(() => {
@@ -328,6 +387,27 @@ function App() {
       )
     );
   }, []);
+
+  const header = (
+    <Header
+      user={user}
+      onLogout={handleLogout}
+      onSearch={handleSearch}
+      searchQuery={searchQuery}
+      onSubmitClick={() => requireAuth('submit', () => setShowSubmitModal(true)) && setShowSubmitModal(true)}
+      onProfileClick={() => {
+        setProfileTab('profile');
+        navigate('profile');
+      }}
+      onBookmarksClick={() => requireAuth('bookmarks', () => navigate('bookmarks')) && navigate('bookmarks')}
+      onSourcesClick={() => navigate('sources')}
+      onToggleSourcePanel={user && view === 'feed' ? handleSourcePanelToggle : undefined}
+      sourcePanelOpen={showSourcePanel}
+      onSignIn={() => openAuth(false)}
+      onSignUp={() => openAuth(true)}
+      onLogoClick={view === 'feed' ? () => window.scrollTo({ top: 0, behavior: 'smooth' }) : backToFeed}
+    />
+  );
 
   // ---------- Routing ----------
   let content;
@@ -375,6 +455,20 @@ function App() {
         initialTab={profileTab}
       />
     );
+  } else if (view === 'article' && articleId) {
+    content = (
+      <ArticlePage
+        key={articleId}
+        articleId={articleId}
+        initialArticle={pageArticle}
+        currentUser={user}
+        header={header}
+        onBack={leaveArticlePage}
+        onOpenArticle={openArticlePage}
+        onArticleUpdate={handleArticleUpdate}
+        onJoin={() => openAuth(true)}
+      />
+    );
   } else if (!preferencesLoaded && articles.length === 0) {
     content = <Loading label="Loading your feed…" />;
   } else {
@@ -395,23 +489,7 @@ function App() {
         )}
 
         <div className="flex-1 min-w-0">
-          <Header
-            user={user}
-            onLogout={handleLogout}
-            onSearch={handleSearch}
-            searchQuery={searchQuery}
-            onSubmitClick={() => requireAuth('submit', () => setShowSubmitModal(true)) && setShowSubmitModal(true)}
-            onProfileClick={() => {
-              setProfileTab('profile');
-              navigate('profile');
-            }}
-            onBookmarksClick={() => requireAuth('bookmarks', () => navigate('bookmarks')) && navigate('bookmarks')}
-            onSourcesClick={() => navigate('sources')}
-            onToggleSourcePanel={user ? handleSourcePanelToggle : undefined}
-            sourcePanelOpen={showSourcePanel}
-            onSignIn={() => openAuth(false)}
-            onSignUp={() => openAuth(true)}
-          />
+          {header}
 
           <main className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-10 pt-6 sm:pt-8 pb-10">
             <div className="flex items-end justify-between gap-4 mb-4">

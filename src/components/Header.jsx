@@ -31,6 +31,7 @@ export default function Header({
   sourcePanelOpen,
   onSignIn,
   onSignUp,
+  onLogoClick,
 }) {
   const [showMenu, setShowMenu] = useState(false);
   const [searchValue, setSearchValue] = useState(searchQuery);
@@ -92,7 +93,18 @@ export default function Header({
           </button>
         )}
 
-        <Logo />
+        <a
+          href="/"
+          onClick={(e) => {
+            if (!onLogoClick || e.metaKey || e.ctrlKey || e.shiftKey) return;
+            e.preventDefault();
+            onLogoClick();
+          }}
+          className="rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/60"
+          aria-label="QA Daily front page"
+        >
+          <Logo />
+        </a>
 
         {/* Search */}
         <div className="flex-1 max-w-xl relative mx-auto">
