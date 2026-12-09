@@ -4,6 +4,7 @@ import ProfilePictureUpload from './ProfilePictureUpload';
 import PageHeader from './ui/PageHeader';
 import PasswordInput from './ui/PasswordInput';
 import Loading from './Loading';
+import { MorningBriefSettings } from './MorningBrief';
 import toast from '../utils/toast';
 import { API_BASE_URL } from '../services/api';
 import { formatDate } from '../utils/format';
@@ -58,13 +59,13 @@ function Toggle({ checked, onChange, title, description }) {
   );
 }
 
-export default function Profile({ onBack, onLogout, onProfileUpdate }) {
+export default function Profile({ onBack, onLogout, onProfileUpdate, initialTab = 'profile' }) {
   const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
-  const [activeTab, setActiveTab] = useState('profile');
+  const [activeTab, setActiveTab] = useState(initialTab);
   const [profileForm, setProfileForm] = useState({ name: '', company: '', title: '', bio: '' });
   const [passwordForm, setPasswordForm] = useState({ currentPassword: '', newPassword: '', confirmPassword: '' });
   const [preferences, setPreferences] = useState(DEFAULT_PREFS);
@@ -419,6 +420,7 @@ export default function Profile({ onBack, onLogout, onProfileUpdate }) {
 
                 {activeTab === 'preferences' && (
                   <div className="space-y-3">
+                    <MorningBriefSettings user={user} />
                     <Toggle
                       title="Account notifications"
                       description="Emails about activity on your account"
@@ -430,12 +432,6 @@ export default function Profile({ onBack, onLogout, onProfileUpdate }) {
                       description="The latest QA articles and product updates"
                       checked={!!preferences.newsletter}
                       onChange={(v) => setPreferences({ ...preferences, newsletter: v })}
-                    />
-                    <Toggle
-                      title="Weekly digest"
-                      description="A summary of the week’s top articles"
-                      checked={!!preferences.weekly_digest}
-                      onChange={(v) => setPreferences({ ...preferences, weekly_digest: v })}
                     />
                     <div className="flex justify-end pt-2">
                       <button onClick={handlePreferencesSave} disabled={saving} className="btn-primary">

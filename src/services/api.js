@@ -569,6 +569,32 @@ class ApiService {
     }
   }
 
+  // ---------- Morning Brief (daily email) ----------
+  getDigestSettings() {
+    return this.fetchWithAuth(`${API_BASE_URL}/api/digest/settings`);
+  }
+
+  updateDigestSettings(enabled) {
+    return this.fetchWithAuth(`${API_BASE_URL}/api/digest/settings`, {
+      method: 'PUT',
+      body: JSON.stringify({ enabled }),
+    });
+  }
+
+  sendTestDigest() {
+    return this.fetchWithAuth(`${API_BASE_URL}/api/digest/send-test`, { method: 'POST' });
+  }
+
+  async unsubscribeDigest(token) {
+    const response = await fetch(
+      `${API_BASE_URL}/api/digest/unsubscribe?token=${encodeURIComponent(token || '')}`,
+      { method: 'POST' }
+    );
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(data.error || 'Could not unsubscribe');
+    return data;
+  }
+
   async getUserPreferences() {
     try {
       return await this.fetchWithAuth(`${API_BASE_URL}/api/user/preferences`);
