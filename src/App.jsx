@@ -24,6 +24,8 @@ import bookmarkStore from './utils/bookmarkStore';
 import toast from './utils/toast';
 import { CATEGORIES } from './utils/constants';
 import AuthDialog from './components/AuthDialog';
+import Unsubscribe from './components/Unsubscribe';
+import { MorningBriefPromo } from './components/MorningBrief';
 import { AUTH_REQUIRED_EVENT, requireAuth, runPendingAction, clearPendingAction } from './utils/authPrompt';
 
 const PAGE_SIZE = 30;
@@ -65,15 +67,19 @@ function getInitialRoute() {
   const path = window.location.pathname;
   if (path.includes('verify-email')) return 'verify-email';
   if (path.includes('reset-password')) return 'reset-password';
+  if (path.startsWith('/unsubscribe')) return 'unsubscribe';
   return null;
 }
 
 function App() {
   const [route, setRoute] = useState(getInitialRoute);
-  const [user, setUser] = useState(() => (getInitialRoute() ? null : readStoredUser()));
+  const [user, setUser] = useState(() =>
+    ['verify-email', 'reset-password'].includes(getInitialRoute()) ? null : readStoredUser()
+  );
 
   // Which screen is showing once logged in
   const [view, setView] = useState('feed'); // feed | bookmarks | sources | sourceDetail | profile
+  const [profileTab, setProfileTab] = useState('profile');
   const [detailSource, setDetailSource] = useState(null);
   const [legalPage, setLegalPage] = useState(null); // terms | privacy
 
@@ -145,7 +151,11 @@ function App() {
 
   // Guests browse freely; actions that need an account open the sign-in dialog.
   useEffect(() => {
-    const onRequired = (e) => setAuthDialog({ reason: e.detail?.reason || 'default', signup: true });
+    const onRequired = (e) => {
+      const reason = e.detail?.reason || 'default';
+      // People arriving from their own email already have an account.
+      setAuthDialog({ reason, signup: reason !== 'brief' });
+    };
     window.addEventListener(AUTH_REQUIRED_EVENT, onRequired);
     return () => window.removeEventListener(AUTH_REQUIRED_EVENT, onRequired);
   }, []);
@@ -283,6 +293,18 @@ function App() {
     requestAnimationFrame(() => window.scrollTo({ top: feedScrollRef.current }));
   };
 
+  // "Manage" links in the Morning Brief email open Account → Email.
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    if (params.get('settings') !== 'brief') return;
+    window.history.replaceState(null, '', window.location.pathname);
+    const open = () => {
+      setProfileTab('preferences');
+      setView('profile');
+    };
+    if (requireAuth('brief', open)) open();
+  }, []);
+
   const handleProfileUpdate = useCallback((updated) => {
     setUser((prev) => {
       const merged = { ...prev, ...updated };
@@ -313,6 +335,8 @@ function App() {
     content = <VerifyEmail onVerified={handleLogin} />;
   } else if (route === 'reset-password') {
     content = <ResetPassword />;
+  } else if (route === 'unsubscribe') {
+    content = <Unsubscribe user={user} />;
   } else if (legalPage === 'terms') {
     content = <Terms onBack={() => setLegalPage(null)} />;
   } else if (legalPage === 'privacy') {
@@ -343,7 +367,14 @@ function App() {
   } else if (view === 'bookmarks') {
     content = <Bookmarks onBack={backToFeed} currentUser={user} />;
   } else if (view === 'profile' && user) {
-    content = <Profile onBack={backToFeed} onLogout={handleLogout} onProfileUpdate={handleProfileUpdate} />;
+    content = (
+      <Profile
+        onBack={backToFeed}
+        onLogout={handleLogout}
+        onProfileUpdate={handleProfileUpdate}
+        initialTab={profileTab}
+      />
+    );
   } else if (!preferencesLoaded && articles.length === 0) {
     content = <Loading label="Loading your feed…" />;
   } else {
@@ -370,7 +401,10 @@ function App() {
             onSearch={handleSearch}
             searchQuery={searchQuery}
             onSubmitClick={() => requireAuth('submit', () => setShowSubmitModal(true)) && setShowSubmitModal(true)}
-            onProfileClick={() => navigate('profile')}
+            onProfileClick={() => {
+              setProfileTab('profile');
+              navigate('profile');
+            }}
             onBookmarksClick={() => requireAuth('bookmarks', () => navigate('bookmarks')) && navigate('bookmarks')}
             onSourcesClick={() => navigate('sources')}
             onToggleSourcePanel={user ? handleSourcePanelToggle : undefined}
@@ -496,7 +530,8 @@ function App() {
                               The best QA writing from 30+ blogs, every morning.
                             </h2>
                             <p className="mt-2 text-sm text-muted max-w-xl">
-                              Create an account to read stories, save a reading list, vote and pick the sources you follow.
+                              Create an account to read stories, save a reading list, pick the sources you follow and get
+                              the Morning Brief email.
                             </p>
                           </div>
                           <div className="flex gap-3 flex-shrink-0">
@@ -509,6 +544,7 @@ function App() {
                           </div>
                         </section>
                       )}
+                      <MorningBriefPromo user={user} />
                       <h2 className="section-title mt-14 mb-6">More stories</h2>
                     </>
                   )}
