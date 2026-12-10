@@ -147,7 +147,14 @@ export default function ArticleModal({ article, currentUser, isOpen, onClose, on
               </div>
             )}
 
-            {(article.description || article.summary) && (
+            {article.tldr && (
+              <div className="rounded-lg border border-line bg-elevated/60 px-4 py-3 mb-5">
+              <p className="text-[11px] font-bold uppercase tracking-[0.12em] text-brand-soft mb-1.5">TL;DR</p>
+              <p className="text-[15px] leading-relaxed text-fg/90">{article.tldr}</p>
+            </div>
+            )}
+
+            {!article.tldr && (article.description || article.summary) && (
               <p className="text-[15px] text-muted leading-relaxed mb-5 whitespace-pre-line">
                 {article.description || article.summary}
               </p>

@@ -111,7 +111,8 @@ export function renderArticlePage(shell, article) {
   const source = plain(article.source_name || article.sourceName) || 'the web';
   const category = CATEGORY_NAMES[article.category] || null;
   const description =
-    clip(plain(article.description || article.summary), 200) || `${title}, from ${source}. Read it on QA Daily.`;
+    clip(article.tldr || plain(article.description || article.summary), 200) ||
+    `${title}, from ${source}. Read it on QA Daily.`;
   const canonical = `${SITE_URL}${articlePath(article)}`;
   const image = httpsUrl(article.image) || DEFAULT_IMAGE;
   const published = isoDate(article.publishedDate || article.createdAt);
@@ -160,7 +161,7 @@ export function renderArticlePage(shell, article) {
       <p><a href="/">QA Daily</a>${category ? ` · ${esc(category)}` : ''}</p>
       <h1>${esc(title)}</h1>
       <p>${esc(source)}${author ? ` · ${esc(author)}` : ''}</p>
-      ${description ? `<p>${esc(plain(article.description || ''))}</p>` : ''}
+      ${description ? `<p>${esc(article.tldr || plain(article.description || ''))}</p>` : ''}
       ${original ? `<p><a href="${esc(original)}" rel="noopener">Read the full story on ${esc(source)}</a></p>` : ''}
     </main>`;
 

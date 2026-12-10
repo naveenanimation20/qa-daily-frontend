@@ -198,12 +198,21 @@ class ApiService {
   // ==========================================
 
   // Ranked feeds: mode 'trending' (public) or 'foryou' (signed in).
+  // Tools with stories in the last 30 days: [{ slug, name, count }], most covered first.
+  async getTools() {
+    const response = await fetch(`${API_BASE_URL}/api/articles/tools`);
+    if (!response.ok) throw new Error(`HTTP error! status: ${response.status}`);
+    const data = await response.json();
+    return data.tools || [];
+  }
+
   // Same return shape as getLatestArticles.
   async getRankedFeed(mode, filters = {}) {
     const params = new URLSearchParams();
     if (filters.page) params.append('page', filters.page);
     params.append('limit', filters.limit || 30);
     if (filters.category && filters.category !== 'all') params.append('category', filters.category);
+    if (filters.tool) params.append('tool', filters.tool);
     const path = mode === 'foryou' ? 'for-you' : 'trending';
     const response = await fetch(`${API_BASE_URL}/api/feed/${path}?${params.toString()}`, {
       headers: this.authHeaders(),
@@ -236,6 +245,7 @@ class ApiService {
       
       if (filters.sort) params.append('sort', filters.sort);
       if (filters.source) params.append('source', filters.source);
+      if (filters.tool) params.append('tool', filters.tool);
       
       if (filters.sourceIds && filters.sourceIds.length > 0) {
         params.append('sourceIds', filters.sourceIds.join(','));

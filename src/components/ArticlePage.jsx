@@ -11,6 +11,7 @@ import { requireAuth } from '../utils/authPrompt';
 import { articlePath, articleUrl } from '../utils/articlePath';
 import { CATEGORIES } from '../utils/constants';
 import { formatDate, getArticleDate, getArticleUrl, getSourceName, timeAgo } from '../utils/format';
+import { toolName, LEVEL_NAMES } from '../utils/tools';
 
 const CATEGORY_NAMES = Object.fromEntries(CATEGORIES.map((c) => [c.id, c.name]));
 const DEFAULT_TITLE = 'QA Daily · The daily paper for testers';
@@ -33,7 +34,7 @@ const plain = (s) => decode(String(s || '').replace(/<[^>]*>/g, ' '));
 function useDocumentMeta(article) {
   useEffect(() => {
     if (!article?.id) return undefined;
-    const description = plain(article.description).slice(0, 200);
+    const description = (article.tldr || plain(article.description)).slice(0, 200);
     document.title = `${decode(article.title)} · QA Daily`;
     const desc = document.querySelector('meta[name="description"]');
     const canonical = document.querySelector('link[rel="canonical"]');
@@ -45,7 +46,7 @@ function useDocumentMeta(article) {
       if (desc && prev.desc) desc.setAttribute('content', prev.desc);
       if (canonical && prev.canonical) canonical.setAttribute('href', prev.canonical);
     };
-  }, [article?.id, article?.title, article?.description]);
+  }, [article?.id, article?.title, article?.description, article?.tldr]);
 }
 
 function RelatedStory({ article, onOpen }) {
@@ -178,7 +179,13 @@ export default function ArticlePage({ articleId, initialArticle, currentUser, he
       <div className="grid lg:grid-cols-12 gap-10 lg:gap-14">
         <article className="lg:col-span-8 min-w-0">
           <div className="mb-6">{backLink}</div>
-          {kicker && <p className="kicker mb-3">{kicker}</p>}
+          {(kicker || article.level) && (
+            <p className="kicker mb-3">
+              {kicker}
+              {kicker && article.level && <span className="text-subtle"> · </span>}
+              {article.level && <span className="text-subtle">{LEVEL_NAMES[article.level] || article.level}</span>}
+            </p>
+          )}
           <h1 className="headline text-[32px] sm:text-[44px] font-semibold leading-[1.08]">{decode(article.title)}</h1>
           <p className="dateline mt-4">
             {source}
@@ -199,8 +206,23 @@ export default function ArticlePage({ articleId, initialArticle, currentUser, he
             </div>
           )}
 
-          {description && (
+          {article.tldr && (
+            <div className="mt-7 rounded-xl border border-line bg-elevated/60 px-5 py-4">
+              <p className="text-[11px] font-bold uppercase tracking-[0.12em] text-brand-soft mb-2">TL;DR</p>
+              <p className="font-display text-lg sm:text-xl leading-relaxed text-fg/90">{article.tldr}</p>
+            </div>
+          )}
+          {description && !article.tldr && (
             <p className="mt-7 font-display text-xl sm:text-[22px] leading-relaxed text-fg/90">{description}</p>
+          )}
+          {Array.isArray(article.tools) && article.tools.length > 0 && (
+            <div className="mt-5 flex flex-wrap gap-1.5" aria-label="Tools">
+              {article.tools.map((slug) => (
+                <span key={slug} className="rounded-full bg-elevated px-2.5 py-1 text-xs font-medium text-muted">
+                  {toolName(slug)}
+                </span>
+              ))}
+            </div>
           )}
 
           {original && (

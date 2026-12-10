@@ -2,6 +2,8 @@ import { useState, useEffect, useCallback, useRef } from 'react';
 import { RefreshCw } from 'lucide-react';
 import Header from './components/Header';
 import FilterBar from './components/FilterBar';
+import ToolBar from './components/ToolBar';
+import { toolName } from './utils/tools';
 import FeedTabs from './components/FeedTabs';
 import ArticleCard from './components/ArticleCard';
 import ArticleCardSkeleton from './components/ArticleCardSkeleton';
@@ -112,6 +114,7 @@ function App() {
   // Feed state
   const [articles, setArticles] = useState([]);
   const [selectedCategory, setSelectedCategory] = useState('all');
+  const [selectedTool, setSelectedTool] = useState(null);
   const [feedMode, setFeedMode] = useState(initialFeedMode); // latest | foryou | trending
   const [personalized, setPersonalized] = useState(true);
   const [searchQuery, setSearchQuery] = useState('');
@@ -241,10 +244,17 @@ function App() {
                 limit: PAGE_SIZE,
                 search: searchQuery,
                 category: selectedCategory,
+                tool: selectedTool,
                 sourceIds: selectedSourceIds.length > 0 ? selectedSourceIds : undefined,
                 signal,
               })
-            : await api.getRankedFeed(mode, { page: pageNum, limit: PAGE_SIZE, category: selectedCategory, signal });
+            : await api.getRankedFeed(mode, {
+                page: pageNum,
+                limit: PAGE_SIZE,
+                category: selectedCategory,
+                tool: selectedTool,
+                signal,
+              });
         if (generation !== generationRef.current) return;
         if (isFirst) setPersonalized(mode !== 'foryou' || response.personalized !== false);
 
@@ -265,7 +275,7 @@ function App() {
         }
       }
     },
-    [searchQuery, selectedCategory, selectedSourceIds, feedMode]
+    [searchQuery, selectedCategory, selectedTool, selectedSourceIds, feedMode]
   );
 
   // Reset + fetch page 1 whenever filters change
@@ -320,6 +330,7 @@ function App() {
     }
   }, []);
   const handleCategoryChange = useCallback((category) => setSelectedCategory(category), []);
+  const handleToolChange = useCallback((tool) => setSelectedTool(tool), []);
   const handleFeedModeChange = useCallback((mode) => {
     const apply = () => {
       setFeedMode(mode);
@@ -510,6 +521,10 @@ function App() {
     content = <Loading label="Loading your feed…" />;
   } else {
     const categoryName = CATEGORIES.find((c) => c.id === selectedCategory)?.name;
+    // "Playwright", "Automation", or "Playwright · Automation" when both are set.
+    const filterName = [selectedTool && toolName(selectedTool), selectedCategory !== 'all' && categoryName]
+      .filter(Boolean)
+      .join(' · ');
     const activeMode = searchQuery ? 'latest' : feedMode;
     const showSkeletons = loading && articles.length === 0;
     const showReloadingOverlay = loading && articles.length > 0;
@@ -538,12 +553,12 @@ function App() {
                     <>
                       Results for <span className="italic">“{searchQuery}”</span>
                     </>
-                  ) : selectedCategory === 'all' ? (
+                  ) : !filterName ? (
                     FEED_TITLES[activeMode]
                   ) : activeMode === 'latest' ? (
-                    categoryName
+                    filterName
                   ) : (
-                    `${FEED_TITLES[activeMode]}: ${categoryName}`
+                    `${FEED_TITLES[activeMode]}: ${filterName}`
                   )}
                 </h1>
               </div>
@@ -563,10 +578,11 @@ function App() {
                     </>
                   ) : null}
                 </p>
-                {(selectedSourceIds.length > 0 || selectedCategory !== 'all' || searchQuery) && !loading && (
+                {(selectedSourceIds.length > 0 || selectedCategory !== 'all' || selectedTool || searchQuery) && !loading && (
                   <button
                     onClick={() => {
                       setSelectedCategory('all');
+                      setSelectedTool(null);
                       setSearchQuery('');
                       if (selectedSourceIds.length) {
                         setSelectedSourceIds([]);
@@ -587,6 +603,7 @@ function App() {
               </div>
             )}
             <FilterBar selectedCategory={selectedCategory} onCategoryChange={handleCategoryChange} />
+            {!searchQuery && <ToolBar selectedTool={selectedTool} onToolChange={handleToolChange} />}
 
             {activeMode === 'foryou' && !personalized && !loading && (
               <div className="mt-6 rounded-xl border border-line bg-surface px-5 py-4 flex flex-col sm:flex-row sm:items-center gap-3 sm:gap-6">
@@ -637,6 +654,7 @@ function App() {
                         <div className="lg:col-span-7 xl:col-span-8">
                           <ArticleCard
                             variant="lead"
+                            onToolSelect={handleToolChange}
                             article={front.lead}
                             currentUser={user}
                             onArticleUpdate={handleArticleUpdate}
@@ -691,6 +709,7 @@ function App() {
                         article={article}
                         currentUser={user}
                         onArticleUpdate={handleArticleUpdate}
+                        onToolSelect={handleToolChange}
                       />
                     ))}
                   </div>

@@ -5,6 +5,7 @@ import ArticleModal from './ArticleModal';
 import { getInitials, getArticleDate, getArticleUrl, getSourceName, timeAgo, compactNumber } from '../utils/format';
 import { CATEGORIES } from '../utils/constants';
 import { requireAuth } from '../utils/authPrompt';
+import { toolName, LEVEL_NAMES } from '../utils/tools';
 
 const CATEGORY_NAMES = Object.fromEntries(CATEGORIES.map((c) => [c.id, c.name]));
 const categoryLabel = (id) => (id ? CATEGORY_NAMES[id] || id.replace(/-/g, ' ') : null);
@@ -66,6 +67,61 @@ function Signal({ article, className = '' }) {
   return null;
 }
 
+// The story's section, plus its reading level when we know it.
+function Kicker({ kicker, level, className = '' }) {
+  if (!kicker && !level) return null;
+  return (
+    <p className={`kicker ${className}`}>
+      {kicker}
+      {kicker && level && <span className="text-subtle"> · </span>}
+      {level && <span className="text-subtle">{LEVEL_NAMES[level] || level}</span>}
+    </p>
+  );
+}
+
+// "TL;DR" summary when we have one, otherwise the feed's own description.
+function Summary({ article, description, className = '' }) {
+  if (article.tldr) {
+    return (
+      <p className={className}>
+        <span className="mr-1.5 text-[11px] font-bold uppercase tracking-[0.1em] text-brand-soft">TL;DR</span>
+        {article.tldr}
+      </p>
+    );
+  }
+  return description ? <p className={className}>{description}</p> : null;
+}
+
+// Tools the story is about. Tapping one filters the feed to that tool.
+function ToolChips({ tools, onSelect, className = '' }) {
+  if (!Array.isArray(tools) || tools.length === 0) return null;
+  return (
+    <div className={`flex flex-wrap gap-1.5 ${className}`}>
+      {tools.slice(0, 3).map((slug) =>
+        onSelect ? (
+          <button
+            key={slug}
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              onSelect(slug);
+            }}
+            onKeyDown={(e) => e.stopPropagation()}
+            title={`More about ${toolName(slug)}`}
+            className="rounded-full bg-elevated px-2 py-0.5 text-[11px] font-medium text-muted transition-colors hover:bg-brand hover:text-white"
+          >
+            {toolName(slug)}
+          </button>
+        ) : (
+          <span key={slug} className="rounded-full bg-elevated px-2 py-0.5 text-[11px] font-medium text-muted">
+            {toolName(slug)}
+          </span>
+        )
+      )}
+    </div>
+  );
+}
+
 function Stats({ article, net }) {
   return (
     <div className="flex items-center gap-3 text-xs text-subtle">
@@ -90,7 +146,14 @@ function Stats({ article, net }) {
  *   lead    – the day's top story, large image and headline
  *   compact – headline row with a small thumbnail, for the list beside the lead
  */
-export default function ArticleCard({ article, currentUser, onArticleUpdate, onBookmarkChange, variant = 'card' }) {
+export default function ArticleCard({
+  article,
+  currentUser,
+  onArticleUpdate,
+  onBookmarkChange,
+  onToolSelect,
+  variant = 'card',
+}) {
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [localArticle, setLocalArticle] = useState(article);
   const [imgFailed, setImgFailed] = useState(false);
@@ -155,11 +218,16 @@ export default function ArticleCard({ article, currentUser, onArticleUpdate, onB
         </div>
         <div className="pt-5">
           <Signal article={localArticle} className="mb-2" />
-          {kicker && <p className="kicker mb-2">{kicker}</p>}
+          <Kicker kicker={kicker} level={localArticle.level} className="mb-2" />
           <h2 className="headline text-[28px] sm:text-[34px] leading-[1.12] font-semibold decoration-brand/40 decoration-2 underline-offset-4 group-hover:underline">
             {localArticle.title}
           </h2>
-          {description && <p className="mt-3 text-[15px] leading-relaxed text-muted line-clamp-3 max-w-2xl">{description}</p>}
+          <Summary
+            article={localArticle}
+            description={description}
+            className="mt-3 text-[15px] leading-relaxed text-muted line-clamp-3 max-w-2xl"
+          />
+          <ToolChips tools={localArticle.tools} onSelect={onToolSelect} className="mt-3" />
           <div className="mt-4 flex items-center justify-between gap-4">
             <Byline source={source} sourceLogo={sourceLogo} date={date} />
             <div className="flex items-center gap-3">
@@ -212,11 +280,16 @@ export default function ArticleCard({ article, currentUser, onArticleUpdate, onB
 
         <div className="p-4 sm:p-5 flex flex-col flex-1">
           <Signal article={localArticle} className="mb-1.5" />
-          {kicker && <p className="kicker mb-2">{kicker}</p>}
+          <Kicker kicker={kicker} level={localArticle.level} className="mb-2" />
           <h3 className="headline text-[19px] leading-[1.25] font-semibold line-clamp-3 mb-2 decoration-brand/40 underline-offset-4 group-hover:underline">
             {localArticle.title}
           </h3>
-          <p className="text-sm text-muted leading-relaxed line-clamp-2 flex-1">{description}</p>
+          <Summary
+            article={localArticle}
+            description={description}
+            className={`text-sm text-muted leading-relaxed flex-1 ${localArticle.tldr ? 'line-clamp-4' : 'line-clamp-2'}`}
+          />
+          <ToolChips tools={localArticle.tools} onSelect={onToolSelect} className="mt-3" />
 
           <Byline source={source} sourceLogo={sourceLogo} date={date} className="mt-4" />
           <div className="flex items-center justify-between mt-3 pt-3 border-t border-line">
