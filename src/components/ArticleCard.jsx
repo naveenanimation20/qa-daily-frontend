@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { ArrowUpRight, ArrowBigUp, MessageSquare } from 'lucide-react';
+import { ArrowUpRight, ArrowBigUp, MessageSquare, Sparkles, Flame } from 'lucide-react';
 import BookmarkButton from './BookmarkButton';
 import ArticleModal from './ArticleModal';
 import { getInitials, getArticleDate, getArticleUrl, getSourceName, timeAgo, compactNumber } from '../utils/format';
@@ -42,6 +42,28 @@ function Byline({ source, sourceLogo, date, className = '' }) {
       )}
     </div>
   );
+}
+
+// Why this story is here: "You follow X" in For You, "N reads today" in Trending.
+function Signal({ article, className = '' }) {
+  if (article.reason) {
+    return (
+      <p className={`flex items-center gap-1 text-xs font-medium text-brand-soft ${className}`}>
+        <Sparkles size={12} aria-hidden="true" className="flex-shrink-0" />
+        <span className="truncate">{article.reason}</span>
+      </p>
+    );
+  }
+  const reads = Number(article.reads_today) || 0;
+  if (reads >= 3) {
+    return (
+      <p className={`flex items-center gap-1 text-xs font-medium text-brand-soft ${className}`}>
+        <Flame size={12} aria-hidden="true" className="flex-shrink-0" />
+        {compactNumber(reads)} reads today
+      </p>
+    );
+  }
+  return null;
 }
 
 function Stats({ article, net }) {
@@ -132,6 +154,7 @@ export default function ArticleCard({ article, currentUser, onArticleUpdate, onB
           </span>
         </div>
         <div className="pt-5">
+          <Signal article={localArticle} className="mb-2" />
           {kicker && <p className="kicker mb-2">{kicker}</p>}
           <h2 className="headline text-[28px] sm:text-[34px] leading-[1.12] font-semibold decoration-brand/40 decoration-2 underline-offset-4 group-hover:underline">
             {localArticle.title}
@@ -154,6 +177,7 @@ export default function ArticleCard({ article, currentUser, onArticleUpdate, onB
         className="group flex gap-4 py-4 cursor-pointer focus-visible:ring-2 focus-visible:ring-brand/70 rounded-lg"
       >
         <div className="min-w-0 flex-1">
+          <Signal article={localArticle} className="mb-1" />
           {kicker && <p className="kicker mb-1.5">{kicker}</p>}
           <h3 className="headline text-[17px] leading-snug font-semibold line-clamp-3 decoration-brand/40 underline-offset-4 group-hover:underline">
             {localArticle.title}
@@ -187,6 +211,7 @@ export default function ArticleCard({ article, currentUser, onArticleUpdate, onB
         </div>
 
         <div className="p-4 sm:p-5 flex flex-col flex-1">
+          <Signal article={localArticle} className="mb-1.5" />
           {kicker && <p className="kicker mb-2">{kicker}</p>}
           <h3 className="headline text-[19px] leading-[1.25] font-semibold line-clamp-3 mb-2 decoration-brand/40 underline-offset-4 group-hover:underline">
             {localArticle.title}

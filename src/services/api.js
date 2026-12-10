@@ -197,6 +197,31 @@ class ApiService {
   // ARTICLES
   // ==========================================
 
+  // Ranked feeds: mode 'trending' (public) or 'foryou' (signed in).
+  // Same return shape as getLatestArticles.
+  async getRankedFeed(mode, filters = {}) {
+    const params = new URLSearchParams();
+    if (filters.page) params.append('page', filters.page);
+    params.append('limit', filters.limit || 30);
+    if (filters.category && filters.category !== 'all') params.append('category', filters.category);
+    const path = mode === 'foryou' ? 'for-you' : 'trending';
+    const response = await fetch(`${API_BASE_URL}/api/feed/${path}?${params.toString()}`, {
+      headers: this.authHeaders(),
+      signal: filters.signal,
+    });
+    if (!response.ok) {
+      const error = new Error(`HTTP error! status: ${response.status}`);
+      error.status = response.status;
+      throw error;
+    }
+    const data = await response.json();
+    return {
+      articles: data.articles || [],
+      pagination: data.pagination || { page: filters.page || 1, hasMore: false, total: 0 },
+      personalized: data.personalized,
+    };
+  }
+
   async getLatestArticles(filters = {}) {
     try {
       const params = new URLSearchParams();

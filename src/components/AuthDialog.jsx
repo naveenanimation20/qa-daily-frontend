@@ -9,6 +9,7 @@ const COPY = {
   submit: ['Share an article', 'Sign in to submit articles to the QA Daily community.'],
   follow: ['Follow your favourite sources', 'Sign in to follow or hide sources.'],
   bookmarks: ['Your reading list', 'Sign in to see the stories you saved.'],
+  foryou: ['A feed that knows what you test', 'Sign in and For You picks stories from the sources and topics you follow.'],
   brief: ['Your Morning Brief', 'Sign in to change your daily email and the sources it follows.'],
   default: ['Join QA Daily', 'The best testing and automation writing, picked every day. Free.'],
 };
