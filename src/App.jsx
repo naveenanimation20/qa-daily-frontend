@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback, useRef } from 'react';
 import { RefreshCw } from 'lucide-react';
 import Header from './components/Header';
 import FilterBar from './components/FilterBar';
+import FeedTabs from './components/FeedTabs';
 import ArticleCard from './components/ArticleCard';
 import ArticleCardSkeleton from './components/ArticleCardSkeleton';
 import Loading from './components/Loading';
@@ -31,6 +32,19 @@ import { articlePath, parseArticleId } from './utils/articlePath';
 import { AUTH_REQUIRED_EVENT, requireAuth, runPendingAction, clearPendingAction } from './utils/authPrompt';
 
 const PAGE_SIZE = 30;
+const FEED_MODE_KEY = 'qa-feed-mode';
+const FEED_TITLES = { latest: 'Today in QA', foryou: 'For you', trending: 'Trending now' };
+
+function initialFeedMode() {
+  try {
+    const saved = localStorage.getItem(FEED_MODE_KEY);
+    if (saved === 'trending') return saved;
+    if (saved === 'foryou' && localStorage.getItem('token')) return saved;
+  } catch {
+    /* storage unavailable */
+  }
+  return 'latest';
+}
 const DEDUPE = { byUrl: true, byNormalizedUrl: true, byTitle: false };
 
 const GRID = 'grid grid-cols-[repeat(auto-fill,minmax(min(100%,300px),1fr))] gap-5 sm:gap-6';
@@ -98,6 +112,8 @@ function App() {
   // Feed state
   const [articles, setArticles] = useState([]);
   const [selectedCategory, setSelectedCategory] = useState('all');
+  const [feedMode, setFeedMode] = useState(initialFeedMode); // latest | foryou | trending
+  const [personalized, setPersonalized] = useState(true);
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedSourceIds, setSelectedSourceIds] = useState([]);
   const [preferencesLoaded, setPreferencesLoaded] = useState(false);
@@ -121,6 +137,7 @@ function App() {
 
   // ---------- Auth ----------
   const handleLogout = useCallback(() => {
+    setFeedMode((mode) => (mode === 'foryou' ? 'latest' : mode));
     localStorage.removeItem('token');
     localStorage.removeItem('user');
     abortRef.current?.abort();
@@ -214,15 +231,22 @@ function App() {
       }
       isFirst ? setLoading(true) : setLoadingMore(true);
       try {
-        const response = await api.getLatestArticles({
-          page: pageNum,
-          limit: PAGE_SIZE,
-          search: searchQuery,
-          category: selectedCategory,
-          sourceIds: selectedSourceIds.length > 0 ? selectedSourceIds : undefined,
-          signal: isFirst ? abortRef.current.signal : undefined,
-        });
+        // Search always looks through everything, newest first.
+        const mode = searchQuery ? 'latest' : feedMode;
+        const signal = isFirst ? abortRef.current.signal : undefined;
+        const response =
+          mode === 'latest'
+            ? await api.getLatestArticles({
+                page: pageNum,
+                limit: PAGE_SIZE,
+                search: searchQuery,
+                category: selectedCategory,
+                sourceIds: selectedSourceIds.length > 0 ? selectedSourceIds : undefined,
+                signal,
+              })
+            : await api.getRankedFeed(mode, { page: pageNum, limit: PAGE_SIZE, category: selectedCategory, signal });
         if (generation !== generationRef.current) return;
+        if (isFirst) setPersonalized(mode !== 'foryou' || response.personalized !== false);
 
         const incoming = deduplicateArticles(response.articles || [], DEDUPE);
         setArticles((prev) => (isFirst ? incoming : deduplicateArticles([...prev, ...incoming], DEDUPE)));
@@ -241,7 +265,7 @@ function App() {
         }
       }
     },
-    [searchQuery, selectedCategory, selectedSourceIds]
+    [searchQuery, selectedCategory, selectedSourceIds, feedMode]
   );
 
   // Reset + fetch page 1 whenever filters change
@@ -296,6 +320,19 @@ function App() {
     }
   }, []);
   const handleCategoryChange = useCallback((category) => setSelectedCategory(category), []);
+  const handleFeedModeChange = useCallback((mode) => {
+    const apply = () => {
+      setFeedMode(mode);
+      try {
+        localStorage.setItem(FEED_MODE_KEY, mode);
+      } catch {
+        /* storage unavailable */
+      }
+    };
+    // For You needs an account; it opens once the reader signs in.
+    if (mode === 'foryou' && !requireAuth('foryou', apply)) return;
+    apply();
+  }, []);
   const handleSourcesChange = useCallback((ids) => setSelectedSourceIds(ids.map(String)), []);
   const handleSourcePanelToggle = useCallback(() => setShowSourcePanel((v) => !v), []);
 
@@ -473,6 +510,7 @@ function App() {
     content = <Loading label="Loading your feed…" />;
   } else {
     const categoryName = CATEGORIES.find((c) => c.id === selectedCategory)?.name;
+    const activeMode = searchQuery ? 'latest' : feedMode;
     const showSkeletons = loading && articles.length === 0;
     const showReloadingOverlay = loading && articles.length > 0;
     const front = !searchQuery ? buildFrontPage(articles) : null;
@@ -501,9 +539,11 @@ function App() {
                       Results for <span className="italic">“{searchQuery}”</span>
                     </>
                   ) : selectedCategory === 'all' ? (
-                    'Today in QA'
-                  ) : (
+                    FEED_TITLES[activeMode]
+                  ) : activeMode === 'latest' ? (
                     categoryName
+                  ) : (
+                    `${FEED_TITLES[activeMode]}: ${categoryName}`
                   )}
                 </h1>
               </div>
@@ -514,7 +554,7 @@ function App() {
                   ) : total != null ? (
                     <>
                       {total.toLocaleString()} {searchQuery ? 'found' : 'stories'}
-                      {selectedSourceIds.length > 0 && (
+                      {activeMode === 'latest' && selectedSourceIds.length > 0 && (
                         <>
                           {' '}
                           · {selectedSourceIds.length} source{selectedSourceIds.length === 1 ? '' : 's'}
@@ -541,7 +581,24 @@ function App() {
               </div>
             </div>
 
+            {!searchQuery && (
+              <div className="mb-3">
+                <FeedTabs mode={feedMode} onChange={handleFeedModeChange} />
+              </div>
+            )}
             <FilterBar selectedCategory={selectedCategory} onCategoryChange={handleCategoryChange} />
+
+            {activeMode === 'foryou' && !personalized && !loading && (
+              <div className="mt-6 rounded-xl border border-line bg-surface px-5 py-4 flex flex-col sm:flex-row sm:items-center gap-3 sm:gap-6">
+                <p className="flex-1 text-sm text-muted">
+                  <span className="font-semibold text-fg">Make this feed yours.</span> For You learns from the sources you
+                  follow and the stories you upvote or save. Until then, here is what testers are reading.
+                </p>
+                <button onClick={() => navigate('sources')} className="btn-secondary px-4 whitespace-nowrap">
+                  Follow sources
+                </button>
+              </div>
+            )}
 
             <div className="mt-8">
             {error && articles.length === 0 && !loading ? (
