@@ -235,3 +235,9 @@
     transition-duration: 0.01ms !important;
   }
 }
+
+/* House promo slide-in */
+@keyframes promoIn {
+  from { transform: translateY(16px); opacity: 0; }
+  to { transform: none; opacity: 1; }
+}

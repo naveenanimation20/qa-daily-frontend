@@ -9,6 +9,8 @@ import BookmarkButton from './BookmarkButton';
 import ProfileHoverCard from './ProfileHoverCard';
 import api from '../services/api';
 import { formatDate, getArticleDate, getArticleUrl, getSourceName } from '../utils/format';
+import { PromoPanel } from './Promo';
+import { noteStoryRead } from '../config/promo';
 
 const SHARE_TARGETS = [
   {
@@ -85,6 +87,7 @@ export default function ArticleModal({ article, currentUser, isOpen, onClose, on
   useEffect(() => {
     if (!article?.id || !isOpen) return;
     api.trackArticleView(article.id, document.referrer || null);
+    noteStoryRead();
   }, [article?.id, isOpen]);
 
   if (!isOpen || !article) return null;
@@ -181,6 +184,8 @@ export default function ArticleModal({ article, currentUser, isOpen, onClose, on
                 <BookmarkButton articleId={article.id} variant="full" />
               </div>
             </div>
+
+            <PromoPanel tools={article.tools} placement="modal" className="my-5" />
 
             <CommentSection
               articleId={article.id}

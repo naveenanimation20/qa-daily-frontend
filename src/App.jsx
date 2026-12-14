@@ -1,8 +1,10 @@
-import { useState, useEffect, useCallback, useRef } from 'react';
+import { Fragment, useState, useEffect, useCallback, useRef } from 'react';
 import { RefreshCw } from 'lucide-react';
 import Header from './components/Header';
 import FilterBar from './components/FilterBar';
 import ToolBar from './components/ToolBar';
+import { PromoCard, PromoSlideIn } from './components/Promo';
+import { PROMO } from './config/promo';
 import { toolName } from './utils/tools';
 import FeedTabs from './components/FeedTabs';
 import ArticleCard from './components/ArticleCard';
@@ -703,14 +705,16 @@ function App() {
                   )}
 
                   <div className={GRID}>
-                    {(front ? front.rest : articles).map((article) => (
-                      <ArticleCard
-                        key={article.id}
-                        article={article}
-                        currentUser={user}
-                        onArticleUpdate={handleArticleUpdate}
-                        onToolSelect={handleToolChange}
-                      />
+                    {(front ? front.rest : articles).map((article, i) => (
+                      <Fragment key={article.id}>
+                        {i === PROMO.feedSlot && !searchQuery && <PromoCard />}
+                        <ArticleCard
+                          article={article}
+                          currentUser={user}
+                          onArticleUpdate={handleArticleUpdate}
+                          onToolSelect={handleToolChange}
+                        />
+                      </Fragment>
                     ))}
                   </div>
                 </div>
@@ -754,6 +758,7 @@ function App() {
   return (
     <div className="min-h-screen bg-canvas">
       {content}
+      {!legalPage && <PromoSlideIn />}
       <AuthDialog
         open={Boolean(authDialog)}
         reason={authDialog?.reason}

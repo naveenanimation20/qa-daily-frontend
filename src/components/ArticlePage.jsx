@@ -12,6 +12,8 @@ import { articlePath, articleUrl } from '../utils/articlePath';
 import { CATEGORIES } from '../utils/constants';
 import { formatDate, getArticleDate, getArticleUrl, getSourceName, timeAgo } from '../utils/format';
 import { toolName, LEVEL_NAMES } from '../utils/tools';
+import { PromoPanel } from './Promo';
+import { noteStoryRead } from '../config/promo';
 
 const CATEGORY_NAMES = Object.fromEntries(CATEGORIES.map((c) => [c.id, c.name]));
 const DEFAULT_TITLE = 'QA Daily · The daily paper for testers';
@@ -116,6 +118,7 @@ export default function ArticlePage({ articleId, initialArticle, currentUser, he
         setStatus(/404/.test(err.message) ? 'missing' : 'error');
       });
     api.trackArticleView(articleId, document.referrer || null);
+    noteStoryRead();
     return () => {
       cancelled = true;
     };
@@ -284,6 +287,7 @@ export default function ArticlePage({ articleId, initialArticle, currentUser, he
                 </div>
               </section>
             )}
+            <PromoPanel tools={article.tools} placement="article" className={related.length > 0 ? 'mt-8' : ''} />
             {!currentUser && (
               <section className="mt-8 rounded-xl border border-line bg-surface p-6">
                 <p className="kicker mb-2">Free for testers</p>
