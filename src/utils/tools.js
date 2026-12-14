@@ -1,0 +1,45 @@
+// Display names for the tool tags the backend detects (utils/tools.js there).
+// Unknown slugs fall back to the slug itself, so a new backend tool still shows.
+export const TOOL_NAMES = {
+  playwright: 'Playwright',
+  selenium: 'Selenium',
+  cypress: 'Cypress',
+  webdriverio: 'WebdriverIO',
+  puppeteer: 'Puppeteer',
+  appium: 'Appium',
+  espresso: 'Espresso',
+  xcuitest: 'XCUITest',
+  detox: 'Detox',
+  maestro: 'Maestro',
+  'robot-framework': 'Robot Framework',
+  cucumber: 'Cucumber',
+  postman: 'Postman',
+  'rest-assured': 'REST Assured',
+  karate: 'Karate',
+  pact: 'Pact',
+  wiremock: 'WireMock',
+  jmeter: 'JMeter',
+  k6: 'k6',
+  gatling: 'Gatling',
+  locust: 'Locust',
+  pytest: 'pytest',
+  junit: 'JUnit',
+  testng: 'TestNG',
+  jest: 'Jest',
+  vitest: 'Vitest',
+  mocha: 'Mocha',
+  testcontainers: 'Testcontainers',
+  allure: 'Allure',
+  katalon: 'Katalon',
+  browserstack: 'BrowserStack',
+  lambdatest: 'LambdaTest',
+  'sauce-labs': 'Sauce Labs',
+  testrail: 'TestRail',
+  'owasp-zap': 'OWASP ZAP',
+  jenkins: 'Jenkins',
+  'github-actions': 'GitHub Actions',
+};
+
+export const toolName = (slug) => TOOL_NAMES[slug] || slug;
+
+export const LEVEL_NAMES = { beginner: 'Beginner', intermediate: 'Intermediate', advanced: 'Advanced' };
