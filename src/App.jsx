@@ -17,7 +17,7 @@ import Sources from './components/Sources';
 import Books, { BookshelfCard } from './components/Books';
 import SourceDetail from './components/SourceDetail';
 import VerifyEmail from './components/VerifyEmail';
-import SourcePanel from './components/SourcePanel';
+import SourcePanel, { GuestPanel } from './components/SourcePanel';
 import Terms from './components/Terms';
 import Privacy from './components/Privacy';
 import ResetPassword from './components/ResetPassword';
@@ -472,7 +472,7 @@ function App() {
       onBookmarksClick={() => requireAuth('bookmarks', () => navigate('bookmarks')) && navigate('bookmarks')}
       onSourcesClick={() => navigate('sources')}
       onBooksClick={() => navigate('books')}
-      onToggleSourcePanel={user && view === 'feed' ? handleSourcePanelToggle : undefined}
+      onToggleSourcePanel={view === 'feed' ? handleSourcePanelToggle : undefined}
       sourcePanelOpen={showSourcePanel}
       onSignIn={() => openAuth(false)}
       onSignUp={() => openAuth(true)}
@@ -557,12 +557,19 @@ function App() {
 
     content = (
       <div className="flex min-h-screen">
-        {user && (
+        {user ? (
           <SourcePanel
             isOpen={showSourcePanel}
             onToggle={handleSourcePanelToggle}
             selectedSources={selectedSourceIds}
             onSourcesChange={handleSourcesChange}
+          />
+        ) : (
+          <GuestPanel
+            isOpen={showSourcePanel}
+            onToggle={handleSourcePanelToggle}
+            onSignUp={() => openAuth(true)}
+            onSignIn={() => openAuth(false)}
           />
         )}
 

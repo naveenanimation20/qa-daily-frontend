@@ -1,5 +1,6 @@
 // Other tools from Naveen AutomationLabs, shown at the bottom of the
-// left panel. Edit this list to add, remove or reorder tools.
+// left panel. Edit this list to add, remove or reorder tools. Logos live in
+// public/tools/ (copies of each product's own icon).
 import { PROMO, offerActive, promoUrl } from './promo';
 
 export const MAKER_TOOLS = [
@@ -10,45 +11,42 @@ export const MAKER_TOOLS = [
     tagline: () => (offerActive() ? `AI mock interviews · ${PROMO.offer.badge}` : 'AI mock interviews for QA & SDET'),
     // Same UTM tags as the other ShapeMyInterview links on the site.
     url: () => promoUrl('sidebar'),
-    icon: 'mic',
-    color: '#1D5BD8',
+    logo: '/tools/shapemyinterview.png',
+    // Transparent logo: sits on a white tile.
+    logoBg: '#ffffff',
   },
   {
     id: 'locatorlabs',
     name: 'LocatorLabs',
     tagline: 'Locators for Playwright & Selenium',
     url: 'https://chromewebstore.google.com/detail/kfngpaeojalcpfclfklbgnfkkjcpbcjb',
-    icon: 'crosshair',
-    color: '#7C3AED',
+    logo: '/tools/locatorlabs.png',
   },
   {
     id: 'reportinglabs',
     name: 'reportingLabs',
     tagline: 'Single-file HTML test reports',
-    url: 'https://github.com/naveenautomationlabs/reporting-labs',
-    icon: 'chart',
-    color: '#059669',
+    url: 'https://reportinglabs.dev/',
+    logo: '/tools/reportinglabs.svg',
   },
   {
     id: 'gorest',
     name: 'GoRest.in',
     tagline: 'Free mock REST API to practise on',
     url: 'https://gorest.in/',
-    icon: 'braces',
-    color: '#EA580C',
+    logo: '/tools/gorest.svg',
   },
   {
     id: 'toolinstant',
     name: 'ToolInstant',
     tagline: 'Free in-browser tools for files & text',
     url: 'https://toolinstant.com/',
-    icon: 'wrench',
-    color: '#0891B2',
+    logo: '/tools/toolinstant.svg',
   },
 ];
 
 // Own sites get UTM tags so visits from QA Daily show up in their analytics.
-const TAGGED_HOSTS = ['gorest.in', 'toolinstant.com'];
+const TAGGED_HOSTS = ['gorest.in', 'toolinstant.com', 'reportinglabs.dev'];
 
 export function makerToolTagline(tool) {
   return typeof tool.tagline === 'function' ? tool.tagline() : tool.tagline;

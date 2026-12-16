@@ -315,3 +315,53 @@ function SourcePanel({ onSourcesChange, selectedSources, isOpen, onToggle }) {
 }
 
 export default memo(SourcePanel);
+
+const GUEST_PERKS = ['Pick the blogs in your feed', 'A For You feed that learns', 'Save stories for later', 'The Morning Brief email'];
+
+// The left panel for readers who are not signed in: why to sign up, then the
+// tools list.
+export function GuestPanel({ isOpen, onToggle, onSignUp, onSignIn }) {
+  return (
+    <>
+      {isOpen && (
+        <div className="fixed inset-0 z-40 bg-slate-900/40 dark:bg-black/60 backdrop-blur-sm lg:hidden animate-fade-in" onClick={onToggle} />
+      )}
+      <aside
+        aria-label="My sources"
+        className={`${isOpen ? 'flex' : 'hidden'} flex-col bg-surface border-r border-line w-[86vw] max-w-[300px] lg:w-72
+          fixed inset-y-0 left-0 z-50 animate-slide-in-left shadow-pop
+          lg:sticky lg:top-0 lg:z-auto lg:h-screen lg:animate-none lg:shadow-none flex-shrink-0`}
+      >
+        <div className="p-4 border-b border-line flex-shrink-0 flex items-center justify-between">
+          <h2 className="dateline text-fg">My sources</h2>
+          <button onClick={onToggle} className="icon-btn h-8 w-8" aria-label="Close sources panel">
+            <X size={18} />
+          </button>
+        </div>
+
+        <div className="flex-1 overflow-y-auto p-4">
+          <div className="rounded-xl bg-brand-tint/60 border border-brand/15 p-4">
+            <p className="kicker">Make QA Daily yours</p>
+            <p className="headline mt-1.5 text-lg font-semibold leading-snug">Choose the blogs you trust</p>
+            <ul className="mt-3 space-y-1.5">
+              {GUEST_PERKS.map((perk) => (
+                <li key={perk} className="flex items-start gap-2 text-sm text-muted">
+                  <Check size={15} className="mt-0.5 text-brand flex-shrink-0" strokeWidth={2.5} />
+                  {perk}
+                </li>
+              ))}
+            </ul>
+            <button onClick={onSignUp} className="btn-primary w-full h-10 rounded-lg mt-4">
+              Create free account
+            </button>
+            <button onClick={onSignIn} className="btn-ghost w-full h-9 mt-1.5 text-sm">
+              I already have an account
+            </button>
+          </div>
+        </div>
+
+        <MakerTools />
+      </aside>
+    </>
+  );
+}

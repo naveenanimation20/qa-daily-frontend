@@ -81,7 +81,7 @@ export default function Header({
 
   return (
     <header className="sticky top-0 z-40 bg-canvas/90 backdrop-blur-md border-b border-line">
-      <div className="px-4 sm:px-6 lg:px-8 h-16 flex items-center gap-3 sm:gap-4">
+      <div className="px-3 sm:px-6 lg:px-8 h-16 flex items-center gap-2 sm:gap-4">
         {onToggleSourcePanel && (
           <button
             onClick={onToggleSourcePanel}
@@ -108,7 +108,7 @@ export default function Header({
         </a>
 
         {/* Search */}
-        <div className="flex-1 max-w-xl relative mx-auto">
+        <div className="flex-1 min-w-0 max-w-xl relative mx-auto">
           <Search size={17} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-subtle pointer-events-none" />
           <input
             ref={inputRef}
@@ -123,7 +123,7 @@ export default function Header({
             }}
             placeholder="Search articles…"
             aria-label="Search articles"
-            className="w-full h-10 pl-10 pr-10 rounded-lg bg-surface border border-line text-sm text-fg placeholder-subtle focus:outline-none focus:border-brand focus:ring-2 focus:ring-brand/20 transition-colors [&::-webkit-search-cancel-button]:hidden"
+            className="w-full min-w-0 h-10 pl-10 pr-3 sm:pr-10 rounded-lg bg-surface border border-line text-sm text-fg placeholder-subtle focus:outline-none focus:border-brand focus:ring-2 focus:ring-brand/20 transition-colors [&::-webkit-search-cancel-button]:hidden"
           />
           {searchValue ? (
             <button
@@ -156,7 +156,7 @@ export default function Header({
           {onBooksClick && (
             <button
               onClick={onBooksClick}
-              className="icon-btn md:w-auto md:px-3 md:gap-2 text-sm font-medium"
+              className="icon-btn hidden min-[375px]:inline-flex md:w-auto md:px-3 md:gap-2 text-sm font-medium"
               aria-label="Books for testers"
               title="Books for testers"
             >
