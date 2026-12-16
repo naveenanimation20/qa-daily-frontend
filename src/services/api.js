@@ -625,6 +625,19 @@ class ApiService {
     });
   }
 
+  // Admin: whether the signed-in user may open admin pages, and the stats.
+  async getAdminMe() {
+    try {
+      return await this.fetchWithAuth(`${API_BASE_URL}/api/admin/me`);
+    } catch {
+      return { admin: false };
+    }
+  }
+
+  getAdminStats() {
+    return this.fetchWithAuth(`${API_BASE_URL}/api/admin/stats`);
+  }
+
   sendTestDigest() {
     return this.fetchWithAuth(`${API_BASE_URL}/api/digest/send-test`, { method: 'POST' });
   }

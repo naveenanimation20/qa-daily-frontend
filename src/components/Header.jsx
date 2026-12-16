@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Search, X, Plus, User, Bookmark, Layers, LogOut, ChevronDown, PanelLeft, BookOpen } from 'lucide-react';
+import { Search, X, Plus, User, Bookmark, Layers, LogOut, ChevronDown, PanelLeft, BookOpen, ShieldCheck } from 'lucide-react';
 import ThemeToggle from './ui/ThemeToggle';
 import LogoMark from './ui/LogoMark';
 import Avatar from './ui/Avatar';
@@ -28,6 +28,7 @@ export default function Header({
   onBookmarksClick,
   onSourcesClick,
   onBooksClick,
+  onAdminClick,
   onToggleSourcePanel,
   sourcePanelOpen,
   onSignIn,
@@ -226,6 +227,11 @@ export default function Header({
                 {onBooksClick && (
                   <button role="menuitem" className="menu-item" onClick={go(onBooksClick)}>
                     <BookOpen size={16} className="text-muted" /> Bookshelf
+                  </button>
+                )}
+                {onAdminClick && (
+                  <button role="menuitem" className="menu-item" onClick={go(onAdminClick)}>
+                    <ShieldCheck size={16} className="text-muted" /> Admin stats
                   </button>
                 )}
                 <button role="menuitem" className="menu-item md:hidden" onClick={go(onSubmitClick)}>
