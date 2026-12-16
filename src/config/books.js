@@ -1,6 +1,7 @@
 // The QA Daily bookshelf: a hand-picked list of books on testing.
 //
-// To add a book, append an entry to BOOKS. `shelves` decides which tabs it
+// To add a book, append an entry to BOOKS. `url` (optional) is its exact
+// store page; without it the link searches the store for the title. `shelves` decides which tabs it
 // shows under (ids from SHELVES), `cover` is the colour of its drawn cover
 // (we draw covers rather than copy publishers' artwork), and `featured`
 // puts it in the "Staff picks" row at the top of the page.
@@ -59,6 +60,7 @@ export const BOOKS = [
     shelves: ['indian', 'automation'],
     level: 'intermediate',
     tools: ['testRigor', 'Claude Code', 'MCP'],
+    url: 'https://www.amazon.in/dp/8167086798',
     cover: '#4338CA',
     featured: true,
     blurb:
@@ -457,6 +459,13 @@ export const BOOK_STORE = {
 };
 
 export function bookUrl(book) {
+  // A book can name its exact store page; otherwise link to a store search.
+  if (book.url) {
+    if (!BOOK_STORE.tag) return book.url;
+    const u = new URL(book.url);
+    u.searchParams.set('tag', BOOK_STORE.tag);
+    return u.toString();
+  }
   const params = new URLSearchParams({ k: `${book.title} ${book.authors[0]}`, i: 'stripbooks' });
   if (BOOK_STORE.tag) params.set('tag', BOOK_STORE.tag);
   return `${BOOK_STORE.base}?${params}`;
