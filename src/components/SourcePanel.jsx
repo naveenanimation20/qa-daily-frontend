@@ -4,6 +4,7 @@ import api from '../services/api';
 import toast from '../utils/toast';
 import Spinner from './ui/Spinner';
 import { compactNumber } from '../utils/format';
+import MakerTools from './MakerTools';
 
 const CATEGORY_META = {
   automation: { icon: '🤖', label: 'Automation', order: 1 },
@@ -307,9 +308,7 @@ function SourcePanel({ onSourcesChange, selectedSources, isOpen, onToggle }) {
           )}
         </div>
 
-        <div className="px-4 py-3 border-t border-line flex-shrink-0">
-          <p className="text-[11px] text-subtle text-center">Designed by Naveen Automation Labs</p>
-        </div>
+        <MakerTools />
       </aside>
     </>
   );
