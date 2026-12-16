@@ -1,6 +1,7 @@
 // The QA Daily bookshelf: a hand-picked list of books on testing.
 //
-// To add a book, append an entry to BOOKS. `shelves` decides which tabs it
+// To add a book, append an entry to BOOKS. `url` (optional) is its exact
+// store page; without it the link searches the store for the title. `shelves` decides which tabs it
 // shows under (ids from SHELVES), `cover` is the colour of its drawn cover
 // (we draw covers rather than copy publishers' artwork), and `featured`
 // puts it in the "Staff picks" row at the top of the page.
@@ -48,6 +49,22 @@ export const BOOKS = [
     featured: true,
     blurb:
       'Playwright with Python, plus AI and MCP: end-to-end, API, visual and accessibility tests for the new wave of AI-assisted automation.',
+  },
+  {
+    id: 'mastering-ai-test-automation-testrigor-claude-code',
+    title: 'Mastering AI Test Automation with testRigor and Claude Code',
+    subtitle: 'End-to-end AI-assisted test automation for UI, API, mobile, mainframe and native desktop',
+    authors: ['Kailash Pathak', 'Artem Golubev'],
+    publisher: 'BPB Publications',
+    year: 2026,
+    shelves: ['indian', 'automation'],
+    level: 'intermediate',
+    tools: ['testRigor', 'Claude Code', 'MCP'],
+    url: 'https://www.amazon.in/dp/8167086798',
+    cover: '#4338CA',
+    featured: true,
+    blurb:
+      'No-code, AI-powered testing with testRigor, plus Claude Code and MCP for creating and maintaining tests, run on cloud grids like BrowserStack and LambdaTest.',
   },
   {
     id: 'full-stack-testing',
@@ -442,6 +459,13 @@ export const BOOK_STORE = {
 };
 
 export function bookUrl(book) {
+  // A book can name its exact store page; otherwise link to a store search.
+  if (book.url) {
+    if (!BOOK_STORE.tag) return book.url;
+    const u = new URL(book.url);
+    u.searchParams.set('tag', BOOK_STORE.tag);
+    return u.toString();
+  }
   const params = new URLSearchParams({ k: `${book.title} ${book.authors[0]}`, i: 'stripbooks' });
   if (BOOK_STORE.tag) params.set('tag', BOOK_STORE.tag);
   return `${BOOK_STORE.base}?${params}`;
