@@ -15,6 +15,7 @@ import Profile from './components/Profile';
 import Bookmarks from './components/Bookmarks';
 import Sources from './components/Sources';
 import Books, { BookshelfCard } from './components/Books';
+import AdminStats from './components/AdminStats';
 import SourceDetail from './components/SourceDetail';
 import VerifyEmail from './components/VerifyEmail';
 import SourcePanel, { GuestPanel } from './components/SourcePanel';
@@ -99,11 +100,14 @@ function getInitialRoute() {
 }
 
 // Views with their own address; every other view lives at "/".
-const BOOKS_PATH = '/books';
+const VIEW_PATHS = { books: '/books', admin: '/admin' };
+function pathView(pathname) {
+  const path = String(pathname || '').replace(/\/+$/, '');
+  return Object.keys(VIEW_PATHS).find((v) => VIEW_PATHS[v] === path) || null;
+}
 function initialView(pathname) {
   if (parseArticleId(pathname)) return 'article';
-  if (pathname.replace(/\/+$/, '') === BOOKS_PATH) return 'books';
-  return 'feed';
+  return pathView(pathname) || 'feed';
 }
 const BOOKSHELF_SLOT = 14;
 
@@ -122,6 +126,7 @@ function App() {
   const [profileTab, setProfileTab] = useState('profile');
   const [detailSource, setDetailSource] = useState(null);
   const [legalPage, setLegalPage] = useState(null); // terms | privacy
+  const [isAdmin, setIsAdmin] = useState(false);
 
   // Feed state
   const [articles, setArticles] = useState([]);
@@ -178,11 +183,24 @@ function App() {
     setPreferencesLoaded(false);
     setAuthDialog(null);
     runPendingAction();
-    const onBooks = window.location.pathname === BOOKS_PATH && !window.location.search;
-    if (!onBooks && (window.location.pathname !== '/' || window.location.search)) {
+    const onOwnPath = pathView(window.location.pathname) && !window.location.search;
+    if (!onOwnPath && (window.location.pathname !== '/' || window.location.search)) {
       window.history.replaceState({}, document.title, '/');
     }
   }, []);
+
+  // Admins see an Admin stats link in the account menu. The server decides.
+  useEffect(() => {
+    if (!user?.id) {
+      setIsAdmin(false);
+      return undefined;
+    }
+    let live = true;
+    api.getAdminMe().then((r) => live && setIsAdmin(r?.admin === true));
+    return () => {
+      live = false;
+    };
+  }, [user?.id]);
 
   useEffect(() => {
     const onExpired = () => {
@@ -360,16 +378,16 @@ function App() {
   const handleSourcesChange = useCallback((ids) => setSelectedSourceIds(ids.map(String)), []);
   const handleSourcePanelToggle = useCallback(() => setShowSourcePanel((v) => !v), []);
 
-  // Story pages live at /article/<id>-<slug> and the bookshelf at /books;
-  // every other view is at "/".
+  // Story pages live at /article/<id>-<slug>, and the views in VIEW_PATHS
+  // at their own paths; every other view is at "/".
   const leaveArticleUrl = () => {
     const path = window.location.pathname;
-    if (parseArticleId(path) || path === BOOKS_PATH) window.history.pushState(null, '', '/');
+    if (parseArticleId(path) || pathView(path)) window.history.pushState(null, '', '/');
   };
   const navigate = (next) => {
     if (view === 'feed') feedScrollRef.current = window.scrollY;
-    if (next === 'books') {
-      if (window.location.pathname !== BOOKS_PATH) window.history.pushState({ qaBooks: true }, '', BOOKS_PATH);
+    if (VIEW_PATHS[next]) {
+      if (window.location.pathname !== VIEW_PATHS[next]) window.history.pushState({ qaView: next }, '', VIEW_PATHS[next]);
     } else {
       leaveArticleUrl();
     }
@@ -410,10 +428,10 @@ function App() {
         setArticleId(id);
         setView('article');
         window.scrollTo({ top: 0 });
-      } else if (window.location.pathname === BOOKS_PATH) {
-        setView('books');
+      } else if (pathView(window.location.pathname)) {
+        setView(pathView(window.location.pathname));
         window.scrollTo({ top: 0 });
-      } else if (viewRef.current === 'article' || viewRef.current === 'books') {
+      } else if (viewRef.current === 'article' || VIEW_PATHS[viewRef.current]) {
         setView('feed');
         requestAnimationFrame(() => window.scrollTo({ top: feedScrollRef.current }));
       }
@@ -472,6 +490,7 @@ function App() {
       onBookmarksClick={() => requireAuth('bookmarks', () => navigate('bookmarks')) && navigate('bookmarks')}
       onSourcesClick={() => navigate('sources')}
       onBooksClick={() => navigate('books')}
+      onAdminClick={isAdmin ? () => navigate('admin') : undefined}
       onToggleSourcePanel={view === 'feed' ? handleSourcePanelToggle : undefined}
       sourcePanelOpen={showSourcePanel}
       onSignIn={() => openAuth(false)}
@@ -515,6 +534,8 @@ function App() {
         }}
       />
     );
+  } else if (view === 'admin') {
+    content = <AdminStats onBack={backToFeed} />;
   } else if (view === 'books') {
     content = <Books onBack={backToFeed} />;
   } else if (view === 'bookmarks') {
