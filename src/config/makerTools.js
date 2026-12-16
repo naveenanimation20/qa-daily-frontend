@@ -1,12 +1,13 @@
-// Other free tools from Naveen AutomationLabs, shown at the bottom of the
+// Other tools from Naveen AutomationLabs, shown at the bottom of the
 // left panel. Edit this list to add, remove or reorder tools.
-import { promoUrl } from './promo';
+import { PROMO, offerActive, promoUrl } from './promo';
 
 export const MAKER_TOOLS = [
   {
     id: 'shapemyinterview',
     name: 'ShapeMyInterview',
-    tagline: 'AI mock interviews for QA & SDET',
+    // A paid product: show the running offer while it lasts.
+    tagline: () => (offerActive() ? `AI mock interviews · ${PROMO.offer.badge}` : 'AI mock interviews for QA & SDET'),
     // Same UTM tags as the other ShapeMyInterview links on the site.
     url: () => promoUrl('sidebar'),
     icon: 'mic',
@@ -48,6 +49,10 @@ export const MAKER_TOOLS = [
 
 // Own sites get UTM tags so visits from QA Daily show up in their analytics.
 const TAGGED_HOSTS = ['gorest.in', 'toolinstant.com'];
+
+export function makerToolTagline(tool) {
+  return typeof tool.tagline === 'function' ? tool.tagline() : tool.tagline;
+}
 
 export function makerToolUrl(tool) {
   if (typeof tool.url === 'function') return tool.url();
