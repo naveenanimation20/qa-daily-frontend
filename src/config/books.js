@@ -35,6 +35,21 @@ export const BOOKS = [
       'A hands-on Playwright guide: page objects, API checks, accessibility and visual testing, BDD with Cucumber, and running suites in CI.',
   },
   {
+    id: 'web-automation-with-playwright-and-python',
+    title: 'Web Automation with Playwright and Python using AI and MCP',
+    subtitle: 'Playwright and Python with AI for end-to-end, API, visual, and accessibility testing',
+    authors: ['Kailash Pathak'],
+    publisher: 'BPB Publications',
+    year: 2026,
+    shelves: ['indian', 'automation'],
+    level: 'intermediate',
+    tools: ['Playwright', 'Python'],
+    cover: '#0F766E',
+    featured: true,
+    blurb:
+      'Playwright with Python, plus AI and MCP: end-to-end, API, visual and accessibility tests for the new wave of AI-assisted automation.',
+  },
+  {
     id: 'full-stack-testing',
     title: 'Full Stack Testing',
     subtitle: 'A Practical Guide for Delivering High Quality Software',
