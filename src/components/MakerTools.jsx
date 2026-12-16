@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { ChevronDown, Mic, Crosshair, BarChart3, Braces, Wrench, ArrowUpRight } from 'lucide-react';
-import { MAKER_TOOLS, makerToolUrl, trackMakerTool } from '../config/makerTools';
+import { MAKER_TOOLS, makerToolTagline, makerToolUrl, trackMakerTool } from '../config/makerTools';
 
 const ICONS = { mic: Mic, crosshair: Crosshair, chart: BarChart3, braces: Braces, wrench: Wrench };
 const COLLAPSED_KEY = 'qa-tools-collapsed';
@@ -13,7 +13,7 @@ function readCollapsed() {
   }
 }
 
-// "More free tools" list at the bottom of the left panel. Can be folded
+// "More tools for testers" list at the bottom of the left panel. Can be folded
 // away; the choice is remembered on this device.
 export default function MakerTools() {
   const [collapsed, setCollapsed] = useState(readCollapsed);
@@ -38,7 +38,7 @@ export default function MakerTools() {
         className="w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg hover:bg-raised transition-colors"
       >
         <span id="maker-tools" className="dateline text-fg">
-          More free tools
+          More tools for testers
         </span>
         <ChevronDown size={15} className={`text-subtle transition-transform ${collapsed ? '-rotate-90' : ''}`} />
       </button>
@@ -71,7 +71,7 @@ export default function MakerTools() {
                         className="flex-shrink-0 text-subtle opacity-0 group-hover:opacity-100 transition-opacity"
                       />
                     </span>
-                    <span className="block text-[11px] leading-tight text-muted truncate">{tool.tagline}</span>
+                    <span className="block text-[11px] leading-tight text-muted truncate">{makerToolTagline(tool)}</span>
                   </span>
                 </a>
               </li>
