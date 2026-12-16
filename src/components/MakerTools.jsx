@@ -1,8 +1,7 @@
 import { useState } from 'react';
-import { ChevronDown, Mic, Crosshair, BarChart3, Braces, Wrench, ArrowUpRight } from 'lucide-react';
+import { ChevronDown, ArrowUpRight } from 'lucide-react';
 import { MAKER_TOOLS, makerToolTagline, makerToolUrl, trackMakerTool } from '../config/makerTools';
 
-const ICONS = { mic: Mic, crosshair: Crosshair, chart: BarChart3, braces: Braces, wrench: Wrench };
 const COLLAPSED_KEY = 'qa-tools-collapsed';
 
 function readCollapsed() {
@@ -46,7 +45,6 @@ export default function MakerTools() {
       {!collapsed && (
         <ul id="maker-tools-list" className="mt-1 space-y-0.5">
           {MAKER_TOOLS.map((tool) => {
-            const Icon = ICONS[tool.icon] || Wrench;
             return (
               <li key={tool.id}>
                 <a
@@ -57,11 +55,11 @@ export default function MakerTools() {
                   className="group flex items-center gap-3 px-2.5 py-1.5 rounded-lg hover:bg-raised transition-colors"
                 >
                   <span
-                    className="h-8 w-8 rounded-lg flex items-center justify-center flex-shrink-0 text-white"
-                    style={{ backgroundColor: tool.color }}
+                    className={`h-8 w-8 rounded-lg overflow-hidden flex-shrink-0 ${tool.logoBg ? 'border border-line p-0.5' : ''}`}
+                    style={tool.logoBg ? { backgroundColor: tool.logoBg } : undefined}
                     aria-hidden="true"
                   >
-                    <Icon size={16} strokeWidth={2.2} />
+                    <img src={tool.logo} alt="" width="32" height="32" loading="lazy" className="h-full w-full object-contain" />
                   </span>
                   <span className="min-w-0 flex-1">
                     <span className="flex items-center gap-1 text-sm font-medium text-fg">
