@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Search, X, Plus, User, Bookmark, Layers, LogOut, ChevronDown, PanelLeft } from 'lucide-react';
+import { Search, X, Plus, User, Bookmark, Layers, LogOut, ChevronDown, PanelLeft, BookOpen } from 'lucide-react';
 import ThemeToggle from './ui/ThemeToggle';
 import LogoMark from './ui/LogoMark';
 import Avatar from './ui/Avatar';
@@ -27,6 +27,7 @@ export default function Header({
   onProfileClick,
   onBookmarksClick,
   onSourcesClick,
+  onBooksClick,
   onToggleSourcePanel,
   sourcePanelOpen,
   onSignIn,
@@ -152,6 +153,17 @@ export default function Header({
             <Layers size={18} />
             <span className="hidden md:inline">Sources</span>
           </button>
+          {onBooksClick && (
+            <button
+              onClick={onBooksClick}
+              className="icon-btn md:w-auto md:px-3 md:gap-2 text-sm font-medium"
+              aria-label="Books for testers"
+              title="Books for testers"
+            >
+              <BookOpen size={18} />
+              <span className="hidden md:inline">Books</span>
+            </button>
+          )}
           <button
             onClick={onBookmarksClick}
             className="icon-btn hidden sm:inline-flex md:w-auto md:px-3 md:gap-2 text-sm font-medium"
@@ -211,6 +223,11 @@ export default function Header({
                 <button role="menuitem" className="menu-item" onClick={go(onSourcesClick)}>
                   <Layers size={16} className="text-muted" /> Browse sources
                 </button>
+                {onBooksClick && (
+                  <button role="menuitem" className="menu-item" onClick={go(onBooksClick)}>
+                    <BookOpen size={16} className="text-muted" /> Bookshelf
+                  </button>
+                )}
                 <button role="menuitem" className="menu-item md:hidden" onClick={go(onSubmitClick)}>
                   <Plus size={16} className="text-muted" /> Submit article
                 </button>

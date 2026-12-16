@@ -14,6 +14,7 @@ import SubmitArticle from './components/SubmitArticle';
 import Profile from './components/Profile';
 import Bookmarks from './components/Bookmarks';
 import Sources from './components/Sources';
+import Books, { BookshelfCard } from './components/Books';
 import SourceDetail from './components/SourceDetail';
 import VerifyEmail from './components/VerifyEmail';
 import SourcePanel from './components/SourcePanel';
@@ -97,6 +98,15 @@ function getInitialRoute() {
   return null;
 }
 
+// Views with their own address; every other view lives at "/".
+const BOOKS_PATH = '/books';
+function initialView(pathname) {
+  if (parseArticleId(pathname)) return 'article';
+  if (pathname.replace(/\/+$/, '') === BOOKS_PATH) return 'books';
+  return 'feed';
+}
+const BOOKSHELF_SLOT = 14;
+
 function App() {
   const [route, setRoute] = useState(getInitialRoute);
   const [user, setUser] = useState(() =>
@@ -104,7 +114,7 @@ function App() {
   );
 
   // Which screen is showing once logged in
-  const [view, setView] = useState(() => (parseArticleId(window.location.pathname) ? 'article' : 'feed')); // feed | article | bookmarks | sources | sourceDetail | profile
+  const [view, setView] = useState(() => initialView(window.location.pathname)); // feed | article | books | bookmarks | sources | sourceDetail | profile
   const [articleId, setArticleId] = useState(() => parseArticleId(window.location.pathname));
   const [pageArticle, setPageArticle] = useState(takeSeededArticle);
   const viewRef = useRef(view);
@@ -168,7 +178,8 @@ function App() {
     setPreferencesLoaded(false);
     setAuthDialog(null);
     runPendingAction();
-    if (window.location.pathname !== '/' || window.location.search) {
+    const onBooks = window.location.pathname === BOOKS_PATH && !window.location.search;
+    if (!onBooks && (window.location.pathname !== '/' || window.location.search)) {
       window.history.replaceState({}, document.title, '/');
     }
   }, []);
@@ -349,13 +360,19 @@ function App() {
   const handleSourcesChange = useCallback((ids) => setSelectedSourceIds(ids.map(String)), []);
   const handleSourcePanelToggle = useCallback(() => setShowSourcePanel((v) => !v), []);
 
-  // Story pages live at /article/<id>-<slug>; every other view is at "/".
+  // Story pages live at /article/<id>-<slug> and the bookshelf at /books;
+  // every other view is at "/".
   const leaveArticleUrl = () => {
-    if (parseArticleId(window.location.pathname)) window.history.pushState(null, '', '/');
+    const path = window.location.pathname;
+    if (parseArticleId(path) || path === BOOKS_PATH) window.history.pushState(null, '', '/');
   };
   const navigate = (next) => {
     if (view === 'feed') feedScrollRef.current = window.scrollY;
-    leaveArticleUrl();
+    if (next === 'books') {
+      if (window.location.pathname !== BOOKS_PATH) window.history.pushState({ qaBooks: true }, '', BOOKS_PATH);
+    } else {
+      leaveArticleUrl();
+    }
     setView(next);
     if (!isDesktop()) setShowSourcePanel(false);
     window.scrollTo({ top: 0 });
@@ -393,7 +410,10 @@ function App() {
         setArticleId(id);
         setView('article');
         window.scrollTo({ top: 0 });
-      } else if (viewRef.current === 'article') {
+      } else if (window.location.pathname === BOOKS_PATH) {
+        setView('books');
+        window.scrollTo({ top: 0 });
+      } else if (viewRef.current === 'article' || viewRef.current === 'books') {
         setView('feed');
         requestAnimationFrame(() => window.scrollTo({ top: feedScrollRef.current }));
       }
@@ -451,6 +471,7 @@ function App() {
       }}
       onBookmarksClick={() => requireAuth('bookmarks', () => navigate('bookmarks')) && navigate('bookmarks')}
       onSourcesClick={() => navigate('sources')}
+      onBooksClick={() => navigate('books')}
       onToggleSourcePanel={user && view === 'feed' ? handleSourcePanelToggle : undefined}
       sourcePanelOpen={showSourcePanel}
       onSignIn={() => openAuth(false)}
@@ -494,6 +515,8 @@ function App() {
         }}
       />
     );
+  } else if (view === 'books') {
+    content = <Books onBack={backToFeed} />;
   } else if (view === 'bookmarks') {
     content = <Bookmarks onBack={backToFeed} currentUser={user} />;
   } else if (view === 'profile' && user) {
@@ -708,6 +731,7 @@ function App() {
                     {(front ? front.rest : articles).map((article, i) => (
                       <Fragment key={article.id}>
                         {i === PROMO.feedSlot && !searchQuery && <PromoCard />}
+                        {i === BOOKSHELF_SLOT && !searchQuery && <BookshelfCard onOpen={() => navigate('books')} />}
                         <ArticleCard
                           article={article}
                           currentUser={user}

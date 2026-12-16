@@ -12,6 +12,7 @@ const xmlEsc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').rep
 export function renderSitemap(entries) {
   const urls = [
     `  <url><loc>${SITE_URL}/</loc><changefreq>hourly</changefreq><priority>1.0</priority></url>`,
+    `  <url><loc>${SITE_URL}/books</loc><changefreq>weekly</changefreq><priority>0.7</priority></url>`,
     ...entries
       .filter((e) => e && /^\d+$/.test(String(e.id)))
       .map((e) => {
