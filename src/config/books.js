@@ -50,6 +50,21 @@ export const BOOKS = [
       'Playwright with Python, plus AI and MCP: end-to-end, API, visual and accessibility tests for the new wave of AI-assisted automation.',
   },
   {
+    id: 'mastering-ai-test-automation-testrigor-claude-code',
+    title: 'Mastering AI Test Automation with testRigor and Claude Code',
+    subtitle: 'End-to-end AI-assisted test automation for UI, API, mobile, mainframe and native desktop',
+    authors: ['Kailash Pathak', 'Artem Golubev'],
+    publisher: 'BPB Publications',
+    year: 2026,
+    shelves: ['indian', 'automation'],
+    level: 'intermediate',
+    tools: ['testRigor', 'Claude Code', 'MCP'],
+    cover: '#4338CA',
+    featured: true,
+    blurb:
+      'No-code, AI-powered testing with testRigor, plus Claude Code and MCP for creating and maintaining tests, run on cloud grids like BrowserStack and LambdaTest.',
+  },
+  {
     id: 'full-stack-testing',
     title: 'Full Stack Testing',
     subtitle: 'A Practical Guide for Delivering High Quality Software',
