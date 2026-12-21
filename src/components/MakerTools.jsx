@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { ChevronDown, ArrowUpRight } from 'lucide-react';
+import LegalLinks from './LegalLinks';
 import { MAKER_TOOLS, makerToolTagline, makerToolUrl, trackMakerTool } from '../config/makerTools';
 
 const COLLAPSED_KEY = 'qa-tools-collapsed';
@@ -78,6 +79,7 @@ export default function MakerTools() {
         </ul>
       )}
       <p className="mt-2 text-[11px] text-subtle text-center">By Naveen AutomationLabs</p>
+      <LegalLinks className="mt-3" />
     </section>
   );
 }

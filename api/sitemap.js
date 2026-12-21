@@ -13,6 +13,9 @@ export function renderSitemap(entries) {
   const urls = [
     `  <url><loc>${SITE_URL}/</loc><changefreq>hourly</changefreq><priority>1.0</priority></url>`,
     `  <url><loc>${SITE_URL}/books</loc><changefreq>weekly</changefreq><priority>0.7</priority></url>`,
+    `  <url><loc>${SITE_URL}/publishers</loc><changefreq>yearly</changefreq><priority>0.3</priority></url>`,
+    `  <url><loc>${SITE_URL}/privacy</loc><changefreq>yearly</changefreq><priority>0.2</priority></url>`,
+    `  <url><loc>${SITE_URL}/terms</loc><changefreq>yearly</changefreq><priority>0.2</priority></url>`,
     ...entries
       .filter((e) => e && /^\d+$/.test(String(e.id)))
       .map((e) => {
