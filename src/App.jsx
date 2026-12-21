@@ -21,6 +21,9 @@ import VerifyEmail from './components/VerifyEmail';
 import SourcePanel, { GuestPanel } from './components/SourcePanel';
 import Terms from './components/Terms';
 import Privacy from './components/Privacy';
+import Publishers from './components/Publishers';
+import LegalLinks from './components/LegalLinks';
+import { NAVIGATE_EVENT } from './config/legal';
 import ResetPassword from './components/ResetPassword';
 import Toaster from './components/ui/Toaster';
 import EmptyState from './components/ui/EmptyState';
@@ -100,7 +103,8 @@ function getInitialRoute() {
 }
 
 // Views with their own address; every other view lives at "/".
-const VIEW_PATHS = { books: '/books', admin: '/admin' };
+const VIEW_PATHS = { books: '/books', admin: '/admin', privacy: '/privacy', terms: '/terms', publishers: '/publishers' };
+const LEGAL_VIEWS = new Set(['privacy', 'terms', 'publishers']);
 function pathView(pathname) {
   const path = String(pathname || '').replace(/\/+$/, '');
   return Object.keys(VIEW_PATHS).find((v) => VIEW_PATHS[v] === path) || null;
@@ -125,7 +129,6 @@ function App() {
   viewRef.current = view;
   const [profileTab, setProfileTab] = useState('profile');
   const [detailSource, setDetailSource] = useState(null);
-  const [legalPage, setLegalPage] = useState(null); // terms | privacy
   const [isAdmin, setIsAdmin] = useState(false);
 
   // Feed state
@@ -395,6 +398,14 @@ function App() {
     if (!isDesktop()) setShowSourcePanel(false);
     window.scrollTo({ top: 0 });
   };
+  // Footer links (Privacy, Terms, For publishers) open their pages in place.
+  const navigateRef = useRef(navigate);
+  navigateRef.current = navigate;
+  useEffect(() => {
+    const onNavigate = (e) => { if (VIEW_PATHS[e.detail]) navigateRef.current(e.detail); };
+    window.addEventListener(NAVIGATE_EVENT, onNavigate);
+    return () => window.removeEventListener(NAVIGATE_EVENT, onNavigate);
+  }, []);
   const backToFeed = () => {
     leaveArticleUrl();
     setView('feed');
@@ -507,10 +518,12 @@ function App() {
     content = <ResetPassword />;
   } else if (route === 'unsubscribe') {
     content = <Unsubscribe user={user} />;
-  } else if (legalPage === 'terms') {
-    content = <Terms onBack={() => setLegalPage(null)} />;
-  } else if (legalPage === 'privacy') {
-    content = <Privacy onBack={() => setLegalPage(null)} />;
+  } else if (view === 'terms') {
+    content = <Terms onBack={backToFeed} />;
+  } else if (view === 'privacy') {
+    content = <Privacy onBack={backToFeed} />;
+  } else if (view === 'publishers') {
+    content = <Publishers onBack={backToFeed} />;
   } else if (view === 'sourceDetail' && detailSource) {
     content = (
       <SourceDetail
@@ -789,7 +802,10 @@ function App() {
                 )}
 
                 {!hasMore && !loadingMore && !error && (
-                  <p className="text-center dateline py-12">— You’re all caught up —</p>
+                  <div className="py-12">
+                    <p className="text-center dateline">— You’re all caught up —</p>
+                    <LegalLinks className="mt-4" />
+                  </div>
                 )}
               </>
             )}
@@ -810,7 +826,7 @@ function App() {
   return (
     <div className="min-h-screen bg-canvas">
       {content}
-      {!legalPage && <PromoSlideIn />}
+      {!LEGAL_VIEWS.has(view) && <PromoSlideIn />}
       <AuthDialog
         open={Boolean(authDialog)}
         reason={authDialog?.reason}
@@ -819,11 +835,11 @@ function App() {
         onLogin={handleLogin}
         onShowTerms={() => {
           closeAuth();
-          setLegalPage('terms');
+          navigate('terms');
         }}
         onShowPrivacy={() => {
           closeAuth();
-          setLegalPage('privacy');
+          navigate('privacy');
         }}
       />
       <Toaster />

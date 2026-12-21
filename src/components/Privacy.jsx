@@ -1,4 +1,5 @@
 import React from 'react';
+import { CONTACT_EMAIL, LEGAL_UPDATED } from '../config/legal';
 
 export default function Privacy({ onBack }) {
   return (
@@ -17,7 +18,7 @@ export default function Privacy({ onBack }) {
           </button>
           
           <h1 className="text-3xl sm:text-4xl font-extrabold tracking-tight text-fg mb-2">Privacy Policy</h1>
-          <p className="text-muted">Last updated: October 28, 2025</p>
+          <p className="text-muted">Last updated: {LEGAL_UPDATED}</p>
         </div>
 
         {/* Content */}
@@ -41,8 +42,12 @@ export default function Privacy({ onBack }) {
               <li>Name</li>
               <li>Email address</li>
               <li>Profile picture (optional)</li>
-              <li>Password (encrypted)</li>
+              <li>Password (encrypted), if you sign up with email</li>
             </ul>
+            <p className="text-muted leading-relaxed mt-3">
+              If you sign in with Google, we receive your name, email address and profile picture from Google.
+              We never see your Google password.
+            </p>
 
             <h3 className="text-xl font-semibold text-fg mb-3 mt-6">Usage Information</h3>
             <p className="text-muted leading-relaxed mb-3">
@@ -67,6 +72,7 @@ export default function Privacy({ onBack }) {
               <li>Personalize your content feed based on preferences</li>
               <li>Improve and optimize the Service</li>
               <li>Send you service-related notifications</li>
+              <li>Send the Morning Brief daily email, only if you turn it on</li>
               <li>Respond to your comments and questions</li>
               <li>Detect and prevent fraud or abuse</li>
               <li>Analyze usage trends and patterns</li>
@@ -74,7 +80,17 @@ export default function Privacy({ onBack }) {
           </section>
 
           <section>
-            <h2 className="text-xl sm:text-2xl font-bold text-fg mb-4">4. Information Sharing</h2>
+            <h2 className="text-xl sm:text-2xl font-bold text-fg mb-4">4. Morning Brief email</h2>
+            <p className="text-muted leading-relaxed">
+              The Morning Brief is a daily email with top testing stories. It is off until you turn it on in your account. We use
+              your name, email address and source preferences to put it together, and we record when each email was sent. Every
+              email has a one-click unsubscribe link, and you can also turn it off under Account → Email. Emails are sent through
+              our email provider, which handles your address only to deliver them.
+            </p>
+          </section>
+
+          <section>
+            <h2 className="text-xl sm:text-2xl font-bold text-fg mb-4">5. Information Sharing</h2>
             <p className="text-muted leading-relaxed mb-3">
               We do not sell your personal information. We may share your information only in the following circumstances:
             </p>
@@ -87,7 +103,7 @@ export default function Privacy({ onBack }) {
           </section>
 
           <section>
-            <h2 className="text-xl sm:text-2xl font-bold text-fg mb-4">5. Data Security</h2>
+            <h2 className="text-xl sm:text-2xl font-bold text-fg mb-4">6. Data Security</h2>
             <p className="text-muted leading-relaxed">
               We implement appropriate technical and organizational measures to protect your personal data, including:
             </p>
@@ -103,7 +119,7 @@ export default function Privacy({ onBack }) {
           </section>
 
           <section>
-            <h2 className="text-xl sm:text-2xl font-bold text-fg mb-4">6. Cookies and Tracking</h2>
+            <h2 className="text-xl sm:text-2xl font-bold text-fg mb-4">7. Cookies and Tracking</h2>
             <p className="text-muted leading-relaxed mb-3">
               We use cookies and similar tracking technologies to:
             </p>
@@ -114,12 +130,17 @@ export default function Privacy({ onBack }) {
               <li>Improve performance and user experience</li>
             </ul>
             <p className="text-muted leading-relaxed mt-3">
+              We use Google Tag Manager and Google Analytics to understand which pages and features people use, for example which
+              articles, books or tools are opened. This data is about usage, not about you by name. Your sign-in and preferences are
+              kept in your browser's local storage.
+            </p>
+            <p className="text-muted leading-relaxed mt-3">
               You can control cookies through your browser settings, but disabling them may affect Service functionality.
             </p>
           </section>
 
           <section>
-            <h2 className="text-xl sm:text-2xl font-bold text-fg mb-4">7. Your Rights</h2>
+            <h2 className="text-xl sm:text-2xl font-bold text-fg mb-4">8. Your Rights</h2>
             <p className="text-muted leading-relaxed mb-3">
               You have the right to:
             </p>
@@ -131,12 +152,12 @@ export default function Privacy({ onBack }) {
               <li><strong className="text-fg">Opt-out:</strong> Unsubscribe from marketing communications</li>
             </ul>
             <p className="text-muted leading-relaxed mt-3">
-              To exercise these rights, contact us at support@qadaily.dev
+              To exercise these rights, contact us at {CONTACT_EMAIL}
             </p>
           </section>
 
           <section>
-            <h2 className="text-xl sm:text-2xl font-bold text-fg mb-4">8. Data Retention</h2>
+            <h2 className="text-xl sm:text-2xl font-bold text-fg mb-4">9. Data Retention</h2>
             <p className="text-muted leading-relaxed">
               We retain your personal data only as long as necessary for the purposes outlined in this Privacy Policy, unless a 
               longer retention period is required by law. When you delete your account, we will delete or anonymize your data within 
@@ -145,16 +166,19 @@ export default function Privacy({ onBack }) {
           </section>
 
           <section>
-            <h2 className="text-xl sm:text-2xl font-bold text-fg mb-4">9. Third-Party Content</h2>
+            <h2 className="text-xl sm:text-2xl font-bold text-fg mb-4">10. Third-Party Content</h2>
             <p className="text-muted leading-relaxed">
               QA Daily aggregates content from third-party sources. When you click on external links, you leave our Service and are 
               subject to the privacy policies of those external sites. We are not responsible for the privacy practices of third-party 
               websites.
             </p>
+            <p className="text-muted leading-relaxed mt-3">
+              Bookshelf links go to Amazon. If you buy there, Amazon's own privacy policy applies.
+            </p>
           </section>
 
           <section>
-            <h2 className="text-xl sm:text-2xl font-bold text-fg mb-4">10. Children's Privacy</h2>
+            <h2 className="text-xl sm:text-2xl font-bold text-fg mb-4">11. Children's Privacy</h2>
             <p className="text-muted leading-relaxed">
               The Service is not intended for users under 13 years of age. We do not knowingly collect personal information from 
               children under 13. If you believe we have collected data from a child, please contact us immediately.
@@ -162,7 +186,7 @@ export default function Privacy({ onBack }) {
           </section>
 
           <section>
-            <h2 className="text-xl sm:text-2xl font-bold text-fg mb-4">11. International Data Transfers</h2>
+            <h2 className="text-xl sm:text-2xl font-bold text-fg mb-4">12. International Data Transfers</h2>
             <p className="text-muted leading-relaxed">
               Your information may be transferred to and processed in countries other than your country of residence. We ensure 
               appropriate safeguards are in place to protect your data in accordance with this Privacy Policy.
@@ -170,7 +194,7 @@ export default function Privacy({ onBack }) {
           </section>
 
           <section>
-            <h2 className="text-xl sm:text-2xl font-bold text-fg mb-4">12. Changes to This Policy</h2>
+            <h2 className="text-xl sm:text-2xl font-bold text-fg mb-4">13. Changes to This Policy</h2>
             <p className="text-muted leading-relaxed">
               We may update this Privacy Policy from time to time. We will notify you of any material changes by posting the new 
               Privacy Policy on this page and updating the "Last updated" date. We encourage you to review this Privacy Policy 
@@ -179,12 +203,12 @@ export default function Privacy({ onBack }) {
           </section>
 
           <section>
-            <h2 className="text-xl sm:text-2xl font-bold text-fg mb-4">13. Contact Us</h2>
+            <h2 className="text-xl sm:text-2xl font-bold text-fg mb-4">14. Contact Us</h2>
             <p className="text-muted leading-relaxed">
               If you have any questions about this Privacy Policy or our data practices, please contact us:
             </p>
             <div className="mt-3 space-y-1">
-              <p className="text-brand">Email: submit@naveenautomationlabs.com</p>
+              <p className="text-brand">Email: {CONTACT_EMAIL}</p>
               <p className="text-muted">Naveen Automation Labs</p>
             </div>
           </section>
